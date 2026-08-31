@@ -125,8 +125,8 @@
     .toolbar button { font-weight: 500; }
     .toolbar a.primary,
     .toolbar button.primary {
-      background: var(--brand-grad); color: #fff; border-color: transparent; font-weight: 600;
-      box-shadow: 0 6px 16px -6px rgba(91,108,255,0.6);
+      background: var(--brand-grad); color: #000; border-color: transparent; font-weight: 700;
+      box-shadow: 0 6px 16px -6px rgba(0,255,65,0.45);
     }
     .toolbar a.primary:hover,
     .toolbar button.primary:hover { filter: brightness(1.08); }
@@ -453,7 +453,7 @@
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
           </svg>
         </div>
-        <h1>Camtel SOC</h1>
+        <h1 class="glitch">Camtel SOC</h1>
         <span class="brand-feed" id="feedState">connecting…</span>
       </div>
 
@@ -674,7 +674,7 @@
       {c:"France",iso2:"FR",lat:48.85,lng:2.35}
     ];
     const types=["Phishing","DDoS","Malware","Ransomware","Brute Force","Data Breach"];
-    const sevColors={critical:"#f0475c",high:"#f5a524",medium:"#5b6cff",low:"#34d399"};
+    const sevColors={critical:"#ff3333",high:"#ffb020",medium:"#00ffff",low:"#00ff41"};
     function isoBadge(iso){const code=(iso||"").toUpperCase()||"—";return `<span class="iso-badge" title="${code}">${code}</span>`;}
     const mitreMap={
       "Phishing":["T1566","T1598"],"DDoS":["T1498","T1499"],"Malware":["T1059","T1055"],
@@ -748,8 +748,8 @@
       if(!pieChart||!timelineChart)return;
       const gridC=getComputedStyle(document.documentElement).getPropertyValue("--chart-grid").trim();
       const txtC=getComputedStyle(document.documentElement).getPropertyValue("--chart-txt").trim();
-      const lineColor=isDark?"#5b6cff":"#4453e8";
-      const fillColor=isDark?"rgba(91,108,255,0.12)":"rgba(68,83,232,0.08)";
+      const lineColor=isDark?"#00ff41":"#0a7a28";
+      const fillColor=isDark?"rgba(0,255,65,0.14)":"rgba(10,122,40,0.08)";
       timelineChart.data.datasets[0].borderColor=lineColor;
       timelineChart.data.datasets[0].backgroundColor=fillColor;
       timelineChart.options.scales.x.grid.color=gridC;
@@ -761,9 +761,9 @@
 
     function updateBorderColors(){
       if(!countryBordersLayer)return;
-      const bc=isDark?"#232b47":"#e1e6f2";
+      const bc=isDark?"#1f271f":"#d7e0d7";
       countryBordersLayer.eachLayer(l=>{
-        if(l.options.__cameroon){l.setStyle({color:"#5b6cff",weight:2,opacity:0.85,fillColor:"#5b6cff",fillOpacity:0.06});return;}
+        if(l.options.__cameroon){l.setStyle({color:"#00ff41",weight:2,opacity:0.85,fillColor:"#00ff41",fillOpacity:0.06});return;}
         if(!l.options.__activeAttackSource)l.setStyle({color:bc,weight:0.7,opacity:isDark?0.5:0.4});
       });
     }
@@ -782,7 +782,7 @@
     function showToast(e){
       const wrap=byId("toastWrap");
       const t=document.createElement("div");
-      t.className=`toast toast-${e.sev}`; t.setAttribute("role","status");
+      t.className=`toast toast-${e.sev}${e.sev==="critical"?" glitch-in":""}`; t.setAttribute("role","status");
       t.innerHTML=`<div class="toast-stripe"></div>
         <div class="toast-body">
           <div class="toast-title">${e.sev.toUpperCase()} — ${e.type}</div>
@@ -1056,12 +1056,12 @@
         const res=await fetch("https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson");
         if(!res.ok)return;
         const geojson=await res.json();
-        const bc=isDark?"#232b47":"#e1e6f2";
+        const bc=isDark?"#1f271f":"#d7e0d7";
         countryBordersLayer=L.geoJSON(geojson,{
           style:(feature)=>{
             const props=feature?.properties||{};
             const isCM=(props.ISO_A2==="CM"||props.ISO_A2_EH==="CM"||(props.ADMIN||props.name||"").toLowerCase()==="cameroon");
-            if(isCM)return{color:"#5b6cff",weight:2.5,opacity:1,fillColor:"#5b6cff",fillOpacity:0.1};
+            if(isCM)return{color:"#00ff41",weight:2.5,opacity:1,fillColor:"#00ff41",fillOpacity:0.1};
             return{color:bc,weight:0.7,opacity:isDark?0.5:0.4,fillOpacity:0};
           },
           onEachFeature:(feature,layer)=>{
@@ -1074,15 +1074,15 @@
             layer.on("mousedown",e=>L.DomEvent.stop(e));
 
             if(iso2==="CM"){
-              layer.setStyle({color:"#5b6cff",weight:2,opacity:0.85,fillColor:"#5b6cff",fillOpacity:0.06});
+              layer.setStyle({color:"#00ff41",weight:2,opacity:0.85,fillColor:"#00ff41",fillOpacity:0.06});
               layer.options.__cameroon=true;
             }
 
-            layer.on("mouseover",()=>{if(!layer.options.__cameroon)layer.setStyle({color:"#5b6cff",weight:1.8,opacity:0.85});});
+            layer.on("mouseover",()=>{if(!layer.options.__cameroon)layer.setStyle({color:"#00ff41",weight:1.8,opacity:0.85});});
             layer.on("mouseout",()=>{
-              if(layer.options.__cameroon){layer.setStyle({color:"#5b6cff",weight:2,opacity:0.85,fillColor:"#5b6cff",fillOpacity:0.06});return;}
+              if(layer.options.__cameroon){layer.setStyle({color:"#00ff41",weight:2,opacity:0.85,fillColor:"#00ff41",fillOpacity:0.06});return;}
               if(!layer.options.__activeAttackSource){
-                const dc=isDark?"#232b47":"#e1e6f2";
+                const dc=isDark?"#1f271f":"#d7e0d7";
                 layer.setStyle({color:dc,weight:0.7,opacity:isDark?0.5:0.4});
               }
             });
@@ -1094,7 +1094,7 @@
           const name=(props.ADMIN||props.name||props.NAME||"").toLowerCase();
           if(name==="cameroon"||props.ISO_A2==="CM"||props.ISO_A2_EH==="CM"){
             l.options.__cameroon=true;
-            l.setStyle({color:"#5b6cff",weight:2.5,opacity:1,fillColor:"#5b6cff",fillOpacity:0.08});
+            l.setStyle({color:"#00ff41",weight:2.5,opacity:1,fillColor:"#00ff41",fillOpacity:0.08});
             l.bringToFront();
           }
         });
@@ -1111,12 +1111,12 @@
       if(!layer&&nN&&countryAliases[nN]){for(const a of countryAliases[nN]){layer=countryFeatureByName.get(a);if(layer)break;}}
       if(!layer&&nN){for(const[k,v]of countryFeatureByName.entries()){if(k.includes(nN)||nN.includes(k)){layer=v;break;}}}
       if(!layer){pendingCountryHighlights.set(`${nI}::${nN}`,true);return;}
-      const bc=sevColors[sev]||"#5b6cff";
+      const bc=sevColors[sev]||"#00ff41";
       layer.options.__activeAttackSource=true;
       layer.setStyle({color:bc,weight:2.5,opacity:1,fillColor:bc,fillOpacity:0.06});
       setTimeout(()=>{
         layer.options.__activeAttackSource=false;
-        const dc=isDark?"#232b47":"#e1e6f2";
+        const dc=isDark?"#1f271f":"#d7e0d7";
         layer.setStyle({color:dc,weight:0.7,opacity:isDark?0.5:0.4,fillOpacity:0});
       },3000);
     }
@@ -1138,7 +1138,7 @@
       if(layer){
         const isCM=(iso2==="CM"||name.toLowerCase()==="cameroon");
         layer.options.__activeAttackSource=true;
-        layer.setStyle({color:sevColors[sev]||"#5b6cff",weight:isCM?3:2.5,opacity:1,fillColor:sevColors[sev]||"#5b6cff",fillOpacity:isCM?0.14:0.08});
+        layer.setStyle({color:sevColors[sev]||"#00ff41",weight:isCM?3:2.5,opacity:1,fillColor:sevColors[sev]||"#00ff41",fillOpacity:isCM?0.14:0.08});
       }
       if(dur<=0)return; // persistent — never restore
       setTimeout(()=>{
@@ -1148,9 +1148,9 @@
           const isCM=(iso2==="CM"||name.toLowerCase()==="cameroon");
           if(isCM){
             layer.options.__cameroon=true;
-            layer.setStyle({color:"#5b6cff",weight:2.5,opacity:1,fillColor:"#5b6cff",fillOpacity:0.1});
+            layer.setStyle({color:"#00ff41",weight:2.5,opacity:1,fillColor:"#00ff41",fillOpacity:0.1});
           }else{
-            const dc=isDark?"#232b47":"#e1e6f2";
+            const dc=isDark?"#1f271f":"#d7e0d7";
             layer.setStyle({color:dc,weight:0.7,opacity:isDark?0.5:0.4,fillOpacity:0});
           }
         }
@@ -1171,14 +1171,14 @@
        CHARTS
     ═══════════════════════════════════════════ */
     function initCharts(){
-      Chart.defaults.font={family:"'Inter', sans-serif",size:10};
-      const txtC=isDark?"#6b7494":"#7b84a4";
-      const gridC=isDark?"rgba(170,179,207,0.08)":"rgba(13,17,32,0.06)";
+      Chart.defaults.font={family:"'JetBrains Mono', monospace",size:10};
+      const txtC=isDark?"#5c6b5c":"#647064";
+      const gridC=isDark?"rgba(0,255,65,0.08)":"rgba(10,18,10,0.06)";
 
       pieChart=new Chart(byId("typeChart"),{
         type:"doughnut",
         data:{labels:types,datasets:[{data:types.map(t=>stats.byType[t]),
-          backgroundColor:["#5b6cff","#ec4899","#f5a524","#f0475c","#a78bfa","#34d399"],
+          backgroundColor:["#00ff41","#ff2fe0","#ffb020","#ff3333","#00ffff","#9fb0a0"],
           borderWidth:0,hoverBorderWidth:2,hoverBorderColor:"rgba(255,255,255,0.2)"}]},
         options:{responsive:true,maintainAspectRatio:false,
           plugins:{legend:{display:false}},cutout:"70%",animation:{duration:350}}
@@ -1186,8 +1186,8 @@
 
       timelineChart=new Chart(byId("timelineChart"),{
         type:"line",
-        data:{labels:[],datasets:[{data:[],borderColor:"#5b6cff",
-          backgroundColor:isDark?"rgba(91,108,255,0.12)":"rgba(68,83,232,0.08)",
+        data:{labels:[],datasets:[{data:[],borderColor:"#00ff41",
+          backgroundColor:isDark?"rgba(0,255,65,0.14)":"rgba(10,122,40,0.08)",
           fill:true,pointRadius:0,tension:.4,borderWidth:1.5}]},
         options:{responsive:true,maintainAspectRatio:false,
           plugins:{legend:{display:false}},
@@ -1285,7 +1285,7 @@
     }
 
     function playShockwave(lat,lng,sev){
-      const c=sevColors[sev]||"#5b6cff";
+      const c=sevColors[sev]||"#00ff41";
       const ringCount=sev==="critical"?3:sev==="high"?2:1;
       const maxR=sev==="critical"?48:sev==="high"?36:24;
       const dur=sev==="critical"?950:720;

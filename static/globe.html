@@ -214,7 +214,7 @@
         </svg>
       </div>
       <div>
-        <div class="brand-title">Camtel SOC</div>
+        <div class="brand-title glitch">Camtel SOC</div>
         <div class="brand-sub">Advanced Threat Globe</div>
       </div>
     </div>
@@ -247,11 +247,11 @@
     <!-- HUD top-left -->
     <div class="hud-tl">
       <div class="hud-chip">
-        <span class="dot" style="background:#5b6cff"></span>
+        <span class="dot" style="background:#00ff41"></span>
         Active arcs <span class="val" id="chipArcs">0</span>
       </div>
       <div class="hud-chip">
-        <span class="dot" style="background:#f0475c"></span>
+        <span class="dot" style="background:#ff3333"></span>
         Unique origins <span class="val" id="chipOrigins">0</span>
       </div>
       <div class="hud-chip" id="lastSyncChip">
@@ -321,8 +321,8 @@
        CONSTANTS
     ══════════════════════════════════════════ */
     const RADIUS = 1;
-    const SEV_COLOR = { critical: 0xf0475c, high: 0xf5a524, medium: 0x5b6cff, low: 0x34d399 };
-    const SEV_HEX   = { critical: '#f0475c', high: '#f5a524', medium: '#5b6cff', low: '#34d399' };
+    const SEV_COLOR = { critical: 0xff3333, high: 0xffb020, medium: 0x00ffff, low: 0x00ff41 };
+    const SEV_HEX   = { critical: '#ff3333', high: '#ffb020', medium: '#00ffff', low: '#00ff41' };
     function isoBadge(iso){ const code=(iso||'').toUpperCase()||'—'; return `<span class="iso-badge" title="${code}">${code}</span>`; }
     const ISO_MAP   = { "China":"CN","Cameroon":"CM","Germany":"DE","United States":"US","United States of America":"US","Nigeria":"NG","France":"FR","Russia":"RU","United Kingdom":"GB","India":"IN","Brazil":"BR" };
     const TYPES     = ["Phishing","DDoS","Malware","Ransomware","Brute Force","Data Breach"];
@@ -350,7 +350,7 @@
     const canvas = $('globe');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setClearColor(0x05060d, 1);
+    renderer.setClearColor(0x000000, 1);
     renderer.shadowMap.enabled = false;
 
     const scene = new THREE.Scene();
@@ -432,8 +432,8 @@
     const globeMesh = new THREE.Mesh(
       new THREE.SphereGeometry(RADIUS, 80, 80),
       new THREE.MeshPhongMaterial({
-        color: 0x0a0f24, emissive: 0x070a16,
-        specular: 0x2c3a7a, shininess: 10
+        color: 0x020a02, emissive: 0x010601,
+        specular: 0x0d3d1a, shininess: 10
       })
     );
     scene.add(globeMesh);
@@ -442,14 +442,14 @@
     scene.add(new THREE.Mesh(
       new THREE.SphereGeometry(RADIUS * 1.022, 40, 40),
       new THREE.MeshPhongMaterial({
-        color: 0x5b6cff, transparent: true, opacity: 0.065,
+        color: 0x00ff41, transparent: true, opacity: 0.07,
         side: THREE.FrontSide, depthWrite: false
       })
     ));
     scene.add(new THREE.Mesh(
       new THREE.SphereGeometry(RADIUS * 1.055, 40, 40),
       new THREE.MeshPhongMaterial({
-        color: 0x5b6cff, transparent: true, opacity: 0.028,
+        color: 0x00ffff, transparent: true, opacity: 0.03,
         side: THREE.BackSide, depthWrite: false
       })
     ));
@@ -458,7 +458,7 @@
        GRATICULE (lat/lng grid)
     ══════════════════════════════════════════ */
     (function addGraticule() {
-      const mat = new THREE.LineBasicMaterial({ color: 0x141c38, transparent: true, opacity: 0.7 });
+      const mat = new THREE.LineBasicMaterial({ color: 0x0a2a12, transparent: true, opacity: 0.55 });
       const R = RADIUS + 0.001;
       for (let lat = -75; lat <= 75; lat += 15) {
         const pts = [];
@@ -522,18 +522,18 @@
         if (otherPts.length) {
           const geo = new THREE.BufferGeometry().setFromPoints(otherPts);
           scene.add(new THREE.LineSegments(geo,
-            new THREE.LineBasicMaterial({ color: 0x1a2340, transparent: true, opacity: 0.65 })
+            new THREE.LineBasicMaterial({ color: 0x123018, transparent: true, opacity: 0.55 })
           ));
         }
 
         if (cmPts.length) {
-          cameroonBorderMat = new THREE.LineBasicMaterial({ color: 0x5b6cff, transparent: true, opacity: 1 });
+          cameroonBorderMat = new THREE.LineBasicMaterial({ color: 0x00ff41, transparent: true, opacity: 1 });
           scene.add(new THREE.LineSegments(
             new THREE.BufferGeometry().setFromPoints(cmPts),
             cameroonBorderMat
           ));
           // Cameroon capital dot
-          addGlowDot(3.867, 11.517, 0x5b6cff, 0.014);
+          addGlowDot(3.867, 11.517, 0x00ff41, 0.014);
         }
       } catch(e) { console.warn('GeoJSON load failed', e); }
     }
@@ -556,7 +556,7 @@
        ATTACK ARCS
     ══════════════════════════════════════════ */
     function drawArc(e) {
-      const col = new THREE.Color(SEV_COLOR[e.sev] || 0x5b6cff);
+      const col = new THREE.Color(SEV_COLOR[e.sev] || 0x00ff41);
 
       const p0 = toSphere(e.olat, e.olng, RADIUS + 0.003);
       const p2 = toSphere(e.lat,  e.lng,  RADIUS + 0.003);
@@ -617,7 +617,7 @@
       if (cameroonBorderMat) {
         cameroonBorderMat.color.set(col);
         setTimeout(() => {
-          if (cameroonBorderMat) cameroonBorderMat.color.set(0x5b6cff);
+          if (cameroonBorderMat) cameroonBorderMat.color.set(0x00ff41);
         }, 1200);
       }
 

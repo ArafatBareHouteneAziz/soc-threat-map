@@ -69,7 +69,7 @@
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
           </svg>
         </div>
-        <h1>Camtel SOC</h1>
+        <h1 class="glitch">Camtel SOC</h1>
       </div>
       <nav class="app-nav" id="shellNav" aria-label="Primary"></nav>
       <div class="topbar-actions">
@@ -167,7 +167,7 @@
   <script>
     const byId = id => document.getElementById(id);
     const api = "/api/threats/live";
-    const sevColors = { critical: "var(--danger)", high: "var(--warn)", medium: "var(--accent)", low: "var(--ok)" };
+    const sevColors = { critical: "var(--danger)", high: "var(--warn)", medium: "var(--cyan)", low: "var(--ok)" };
     const seenIncidentIds = new Set();
     const recent = [];
     const stats = { total: 0, critical: 0, high: 0, medium: 0, low: 0 };

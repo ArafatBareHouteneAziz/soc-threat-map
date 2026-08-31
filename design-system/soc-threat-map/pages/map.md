@@ -1,8 +1,8 @@
 # Map Page Overrides
 
 > **PROJECT:** SOC Threat Map
-> **Generated:** 2026-07-14 12:48:28
-> **Page Type:** Dashboard / Data View
+> **Generated:** 2026-08-31 10:40:33
+> **Page Type:** General
 
 > ⚠️ **IMPORTANT:** Rules in this file **override** the Master file (`design-system/MASTER.md`).
 > Only deviations from the Master are documented here. For all other rules, refer to the Master.
@@ -31,7 +31,7 @@
 
 ### Component Overrides
 
-- No overrides — use Master component specs
+- Avoid: Leave UI frozen with no feedback
 
 ---
 
@@ -43,5 +43,6 @@
 
 ## Recommendations
 
-- Effects: Deal movement animations, metric updates, leaderboard ranking changes, gauge needle movements, status change highlights
+- Effects: Neon glow (text-shadow), glitch animations (skew/offset), scanlines (::before overlay), terminal fonts
+- Animation: Use skeleton screens or spinners
 - CTA Placement: Primary CTA in nav + After metrics
