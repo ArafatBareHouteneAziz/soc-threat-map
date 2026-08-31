@@ -3,67 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>(function(){try{var t=localStorage.getItem('soc-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
   <title>Live Threat Map — Camtel SOC</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="/static/soc-ui.css">
+  <script src="/static/shell.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
-    /* ═══════════════════════════════════════════
-       THEME TOKENS
-    ═══════════════════════════════════════════ */
-    [data-theme="dark"] {
-      --bg:          #080d18;
-      --surface:     #0d1220;
-      --surface-2:   #111827;
-      --surface-3:   #1a2236;
-      --border:      #1e2d45;
-      --border-hover:#2d4060;
-      --txt:         #e2e8f0;
-      --txt-2:       #94a3b8;
-      --txt-3:       #64748b;
-      --accent:      #3b82f6;
-      --accent-dim:  rgba(59,130,246,0.14);
-      --danger:      #ef4444;
-      --danger-dim:  rgba(239,68,68,0.13);
-      --warn:        #f59e0b;
-      --warn-dim:    rgba(245,158,11,0.13);
-      --ok:          #10b981;
-      --ok-dim:      rgba(16,185,129,0.13);
-      --purple:      #8b5cf6;
-      --purple-dim:  rgba(139,92,246,0.13);
-      --map-bg:      #080d18;
-      --tile-filter: saturate(1.15) brightness(0.88) contrast(1.08);
-      --chart-grid:  rgba(148,163,184,0.055);
-      --chart-txt:   #475569;
-      --scroll-thumb:#1e2d45;
-    }
-    [data-theme="light"] {
-      --bg:          #f0f4f9;
-      --surface:     #ffffff;
-      --surface-2:   #f8fafc;
-      --surface-3:   #f1f5f9;
-      --border:      #e2e8f0;
-      --border-hover:#cbd5e1;
-      --txt:         #0f172a;
-      --txt-2:       #475569;
-      --txt-3:       #94a3b8;
-      --accent:      #2563eb;
-      --accent-dim:  rgba(37,99,235,0.08);
-      --danger:      #dc2626;
-      --danger-dim:  rgba(220,38,38,0.07);
-      --warn:        #d97706;
-      --warn-dim:    rgba(217,119,6,0.07);
-      --ok:          #059669;
-      --ok-dim:      rgba(5,150,105,0.07);
-      --purple:      #7c3aed;
-      --purple-dim:  rgba(124,58,237,0.07);
-      --map-bg:      #dce6f0;
-      --tile-filter: saturate(0.92) brightness(1.06) contrast(0.98);
-      --chart-grid:  rgba(0,0,0,0.04);
-      --chart-txt:   #94a3b8;
-      --scroll-thumb:#cbd5e1;
-    }
+    /* Tokens come from /static/soc-ui.css — this page only adds structure. */
 
     /* ═══════════════════════════════════════════
        BASE
@@ -71,7 +19,7 @@
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 100%; height: 100%; }
     body {
-      font-family: var(--font, 'Fira Sans', system-ui, sans-serif);
+      font-family: var(--font);
       background: var(--bg);
       color: var(--txt);
       overflow: hidden;
@@ -83,7 +31,7 @@
 
     .shell {
       display: grid;
-      grid-template-columns: minmax(0,1fr) minmax(280px,360px);
+      grid-template-columns: minmax(0,1fr) minmax(300px,380px);
       grid-template-rows: auto minmax(0,1fr);
       width: 100%; height: 100%;
       min-height: 0;
@@ -94,18 +42,27 @@
     ═══════════════════════════════════════════ */
     .topbar {
       grid-column: 1 / -1;
+      position: relative;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
-      padding: 10px 14px;
+      gap: 10px;
+      padding: 11px 16px;
       height: auto;
-      min-height: 52px;
+      min-height: 56px;
       min-width: 0;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(var(--glass-blur));
+      -webkit-backdrop-filter: blur(var(--glass-blur));
+      border-bottom: 1px solid var(--glass-border);
       z-index: 30;
       transition: background 0.3s, border-color 0.3s;
+    }
+    .topbar::before {
+      content: '';
+      position: absolute; top: -60%; left: 0; width: 320px; height: 220%;
+      background: radial-gradient(closest-side, var(--mesh-1), transparent 70%);
+      pointer-events: none; z-index: -1;
     }
     .topbar-actions {
       display: flex;
@@ -117,32 +74,12 @@
     }
 
     .brand {
-      display: flex; align-items: center; gap: 9px;
+      display: flex; align-items: center; gap: 10px;
       margin-right: auto; min-width: 0;
     }
-    .brand-icon {
-      width: 28px; height: 28px;
-      background: linear-gradient(135deg, #3b82f6, #22d3ee);
-      border-radius: 7px;
-      display: grid; place-items: center;
-      flex-shrink: 0;
-      box-shadow: 0 0 14px rgba(59,130,246,0.35);
-    }
-    .brand-icon svg { width: 14px; height: 14px; }
     .brand h1 {
-      font-size: 0.81rem; font-weight: 700;
-      letter-spacing: 0.01em; white-space: nowrap;
-    }
-    .brand-feed {
-      font-size: 0.61rem;
-      font-family: var(--font-mono, 'Fira Code', monospace);
-      padding: 2px 8px; border-radius: 10px; font-weight: 500;
-      white-space: nowrap;
-      max-width: 40vw;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      background: var(--ok-dim); color: var(--ok);
-      transition: background 0.3s, color 0.3s;
+      font-size: 0.85rem; font-weight: 800;
+      letter-spacing: -0.01em; white-space: nowrap;
     }
 
     /* ─── Toolbar ─── */
@@ -166,8 +103,8 @@
       background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--txt);
-      border-radius: 6px;
-      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      padding: 6px 11px;
       font-size: 0.75rem;
       font-family: inherit;
       cursor: pointer;
@@ -175,7 +112,7 @@
       height: auto;
       min-height: 36px;
       flex: 0 0 auto;
-      transition: border-color 0.15s, background 0.3s;
+      transition: border-color 0.15s, background 0.3s, color 0.15s;
     }
     .toolbar select:hover,
     .toolbar button:hover,
@@ -186,42 +123,18 @@
       box-shadow: 0 0 0 2px var(--accent-dim);
     }
     .toolbar button { font-weight: 500; }
+    .toolbar a.primary,
     .toolbar button.primary {
-      background: var(--accent); color: #fff; border-color: transparent; font-weight: 600;
+      background: var(--brand-grad); color: #fff; border-color: transparent; font-weight: 600;
+      box-shadow: 0 6px 16px -6px rgba(91,108,255,0.6);
     }
-    .toolbar button.primary:hover { filter: brightness(1.1); }
+    .toolbar a.primary:hover,
+    .toolbar button.primary:hover { filter: brightness(1.08); }
 
     .clock {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.63rem; color: var(--txt-3); white-space: nowrap;
+      font-family: var(--font-mono);
+      font-size: 0.65rem; color: var(--txt-3); white-space: nowrap;
     }
-
-    /* ─── Pill widgets ─── */
-    .pill-widget {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 4px 12px; border-radius: 20px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      cursor: pointer; user-select: none;
-      transition: all 0.18s; flex-shrink: 0;
-      height: auto; min-height: 36px;
-    }
-    .pill-widget:hover { border-color: var(--border-hover); }
-    .pill-widget.on { border-color: var(--accent); background: var(--accent-dim); }
-    .pill-widget svg { width: 12px; height: 12px; color: var(--txt-3); transition: color 0.18s; }
-    .pill-widget.on svg { color: var(--accent); }
-    .pill-label { font-size: 0.62rem; font-weight: 500; color: var(--txt-3); transition: color 0.18s; }
-    .pill-widget.on .pill-label { color: var(--accent); }
-    .pill-dot {
-      width: 5px; height: 5px; border-radius: 50%;
-      background: var(--border); transition: all 0.18s;
-    }
-    .pill-widget.on .pill-dot {
-      background: var(--accent);
-      box-shadow: 0 0 6px var(--accent);
-      animation: pulse 2s ease-in-out infinite;
-    }
-    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
 
     /* ═══════════════════════════════════════════
        MAP
@@ -230,39 +143,28 @@
     #map { position: absolute; inset: 0; z-index: 1; }
     .leaflet-container { background: var(--map-bg) !important; transition: background 0.3s; }
     .leaflet-tile { filter: var(--tile-filter); }
+    .leaflet-control-zoom { border-radius: var(--radius) !important; overflow: hidden; box-shadow: var(--shadow-md) !important; }
     .leaflet-control-zoom a {
-      background: var(--surface) !important; color: var(--txt) !important;
-      border-color: var(--border) !important; border-radius: 6px !important;
-      width: 28px !important; height: 28px !important; line-height: 28px !important;
-      font-size: 13px !important; transition: background 0.3s, color 0.3s !important;
+      background: var(--glass-bg) !important; color: var(--txt) !important;
+      border-color: var(--glass-border) !important;
+      backdrop-filter: blur(var(--glass-blur));
+      width: 30px !important; height: 30px !important; line-height: 30px !important;
+      font-size: 14px !important; transition: background 0.3s, color 0.3s !important;
     }
+    .leaflet-control-zoom a:hover { color: var(--accent) !important; }
+    .leaflet-popup-content-wrapper {
+      background: var(--glass-bg) !important; color: var(--txt) !important;
+      border: 1px solid var(--glass-border); border-radius: var(--radius-lg) !important;
+      backdrop-filter: blur(var(--glass-blur)); box-shadow: var(--shadow-lg) !important;
+    }
+    .leaflet-popup-tip { background: var(--surface) !important; }
 
     /* Toast notifications */
     .toast-wrap {
-      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
-      z-index: 20; display: flex; flex-direction: column; gap: 5px;
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      z-index: 20;
       pointer-events: none; min-width: 260px; max-width: 380px;
     }
-    .toast {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 9px; padding: 9px 12px;
-      box-shadow: 0 4px 24px rgba(0,0,0,0.5);
-      pointer-events: all;
-      display: flex; align-items: flex-start; gap: 8px;
-      animation: toast-in 0.28s cubic-bezier(0.34,1.56,0.64,1);
-      transition: opacity 0.25s, transform 0.25s;
-    }
-    .toast.out { opacity: 0; transform: translateY(-8px) scale(0.97); pointer-events: none; }
-    @keyframes toast-in { from { opacity:0; transform:translateY(-10px) scale(0.96); } to { opacity:1; transform:none; } }
-    .toast-stripe { width: 3px; border-radius: 2px; align-self: stretch; flex-shrink: 0; }
-    .toast-critical .toast-stripe { background: var(--danger); }
-    .toast-high     .toast-stripe { background: var(--warn); }
-    .toast-body { flex: 1; min-width: 0; }
-    .toast-title { font-size: 0.7rem; font-weight: 600; }
-    .toast-sub { font-size: 0.62rem; color: var(--txt-3); margin-top: 2px; }
-    .toast-close { background: none; border: none; cursor: pointer; color: var(--txt-3); font-size: 14px; line-height: 1; padding: 0; transition: color 0.15s; }
-    .toast-close:hover { color: var(--txt); }
 
     /* ─── Region beacon markers ─── */
     .region-beacon {
@@ -272,13 +174,14 @@
     .region-beacon .dot {
       position: absolute; inset: 0;
       width: 10px; height: 10px; border-radius: 50%;
-      background: #3b82f6;
-      box-shadow: 0 0 6px 2px rgba(59,130,246,0.7);
+      background: var(--accent);
+      box-shadow: 0 0 6px 2px var(--accent-dim);
     }
     .region-beacon .ring {
       position: absolute;
       width: 10px; height: 10px; border-radius: 50%;
-      border: 1.5px solid rgba(59,130,246,0.8);
+      border: 1.5px solid var(--accent);
+      opacity: 0.8;
       animation: beacon-ring 2.4s ease-out infinite;
     }
     .region-beacon .ring2 {
@@ -288,8 +191,6 @@
       0%   { transform: scale(1);   opacity: 0.9; }
       100% { transform: scale(4.5); opacity: 0;   }
     }
-    [data-theme="light"] .region-beacon .dot { background: #2563eb; box-shadow: 0 0 6px 2px rgba(37,99,235,0.5); }
-    [data-theme="light"] .region-beacon .ring { border-color: rgba(37,99,235,0.6); }
 
     /* ═══════════════════════════════════════════
        SIDEBAR
@@ -303,65 +204,58 @@
     }
     .side-scroll {
       flex: 1 1 auto; overflow-y: auto; overflow-x: hidden;
-      padding: 12px; display: flex; flex-direction: column; gap: 12px;
+      padding: 13px; display: flex; flex-direction: column; gap: 13px;
+      scrollbar-width: thin;
     }
-    .side-scroll::-webkit-scrollbar { width: 3px; }
+    .side-scroll::-webkit-scrollbar { width: 4px; }
     .side-scroll::-webkit-scrollbar-track { background: transparent; }
-    .side-scroll::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 3px; }
+    .side-scroll::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 4px; }
 
     /* ─── Section titles ─── */
     .section-title {
-      font-size: 0.6rem; font-weight: 600;
-      text-transform: uppercase; letter-spacing: 0.08em;
+      font-size: 0.62rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.09em;
       color: var(--txt-3);
-      padding-bottom: 7px;
+      padding-bottom: 8px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 9px;
+      margin-bottom: 10px;
       display: flex; align-items: center; justify-content: space-between;
     }
     .section-title .badge {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.58rem; font-weight: 400;
-      background: var(--surface-3); padding: 1px 6px; border-radius: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.6rem; font-weight: 500;
+      background: var(--surface-3); padding: 2px 7px; border-radius: 10px;
       color: var(--txt-3); text-transform: none; letter-spacing: 0;
     }
 
     /* ─── KPI Cards ─── */
-    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-    .kpi {
-      background: var(--surface-2); border: 1px solid var(--border);
-      border-radius: 10px; padding: 11px 12px;
-      transition: all 0.18s; position: relative; overflow: hidden;
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .kpi { padding: 12px 13px; }
+    .kpi::after {
+      content: '';
+      position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+      background: currentColor; opacity: 0.9;
     }
-    .kpi:hover { border-color: var(--border-hover); transform: translateY(-1px); }
-    .kpi-total  { border-left: 3px solid var(--accent); }
-    .kpi-critical { border-left: 3px solid var(--danger); }
-    .kpi-high   { border-left: 3px solid var(--warn); }
-    .kpi-rest   { border-left: 3px solid var(--purple); }
-    .kpi-label {
-      font-size: 0.58rem; font-weight: 500;
-      text-transform: uppercase; letter-spacing: 0.06em;
-      color: var(--txt-3); margin-bottom: 4px;
-    }
-    .kpi-value {
-      font-size: 1.45rem; font-weight: 700;
-      font-variant-numeric: tabular-nums; line-height: 1;
-    }
+    .kpi-total     { color: var(--accent); }
+    .kpi-critical  { color: var(--danger); }
+    .kpi-high      { color: var(--warn); }
+    .kpi-rest      { color: var(--purple); }
     .kpi-total .kpi-value    { color: var(--txt); }
     .kpi-critical .kpi-value { color: var(--danger); }
     .kpi-high .kpi-value     { color: var(--warn); }
     .kpi-rest .kpi-value     { color: var(--purple); }
+    .kpi .sparkline { margin-top: 5px; }
 
     /* ─── Panels ─── */
     .card {
       background: var(--surface-2); border: 1px solid var(--border);
-      border-radius: 10px; padding: 11px 12px;
+      border-radius: var(--radius-lg); padding: 12px 13px;
       transition: background 0.3s, border-color 0.3s;
     }
     .card-title {
-      font-size: 0.62rem; font-weight: 600;
+      font-size: 0.64rem; font-weight: 600;
       text-transform: uppercase; letter-spacing: 0.05em;
-      color: var(--txt-3); margin-bottom: 8px;
+      color: var(--txt-3); margin-bottom: 9px;
     }
     .chart-box { height: 86px; }
 
@@ -373,19 +267,20 @@
     .events-section.expanded {
       position: absolute; inset: 0; z-index: 50;
       min-height: unset; background: var(--surface);
-      padding: 12px; border-radius: 0;
+      padding: 13px; border-radius: 0;
     }
     .events-wrap {
       flex: 1 1 auto; min-height: 0; overflow-y: auto;
-      display: flex; flex-direction: column; gap: 4px;
+      display: flex; flex-direction: column; gap: 5px;
+      scrollbar-width: thin;
     }
-    .events-wrap::-webkit-scrollbar { width: 3px; }
+    .events-wrap::-webkit-scrollbar { width: 4px; }
     .events-wrap::-webkit-scrollbar-track { background: transparent; }
-    .events-wrap::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 3px; }
+    .events-wrap::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 4px; }
 
     .expand-btn {
       display: grid; place-items: center;
-      width: 22px; height: 22px; border-radius: 6px;
+      width: 24px; height: 24px; border-radius: var(--radius-sm);
       border: 1px solid var(--border); background: var(--surface-2);
       color: var(--txt-3); cursor: pointer; transition: all 0.15s; flex-shrink: 0;
     }
@@ -396,49 +291,37 @@
     .ev {
       background: var(--surface-2); border: 1px solid var(--border);
       border-left: 3px solid var(--accent);
-      border-radius: 8px; padding: 7px 10px;
+      border-radius: var(--radius); padding: 8px 11px;
       cursor: pointer; font-size: 0.71rem; line-height: 1.45;
-      transition: all 0.14s;
+      transition: background var(--duration) var(--ease), border-color var(--duration) var(--ease), transform var(--duration) var(--ease);
     }
-    .ev:hover { background: var(--surface-3); border-color: var(--border-hover); }
+    .ev:hover { background: var(--surface-3); border-color: var(--border-hover); transform: translateX(1px); }
     .ev.active { border-left-color: var(--ok) !important; background: var(--ok-dim); }
     .ev.flash { animation: ev-flash 0.4s ease; }
     @keyframes ev-flash { 0%{background:var(--accent-dim)} 100%{background:var(--surface-2)} }
     .ev-name { font-weight: 600; }
     .ev-meta { font-size: 0.64rem; color: var(--txt-3); margin-top: 2px; }
     .ev-mono {
-      font-family: 'JetBrains Mono', monospace;
+      font-family: var(--font-mono);
       font-size: 0.6rem; color: var(--txt-3); margin-top: 1px;
     }
 
-    /* ─── Severity badges ─── */
-    .sev {
-      display: inline-flex; align-items: center; gap: 3px;
-      font-size: 0.54rem; font-weight: 700;
-      text-transform: uppercase; letter-spacing: 0.04em;
-      padding: 1px 5px; border-radius: 4px; vertical-align: middle; margin-left: 4px;
-    }
-    .sev::before { content:''; width:4px; height:4px; border-radius:50%; background:currentColor; }
-    .sev-critical { background: var(--danger-dim); color: var(--danger); }
-    .sev-high     { background: var(--warn-dim);   color: var(--warn);   }
-    .sev-medium   { background: var(--accent-dim); color: var(--accent); }
-    .sev-low      { background: var(--ok-dim);     color: var(--ok);     }
-
     /* ─── Detail ─── */
-    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
     .detail-item {
-      background: var(--surface-3); border-radius: 8px; padding: 8px 10px;
-      transition: background 0.15s;
+      background: var(--surface-3); border-radius: var(--radius); padding: 9px 11px;
+      border: 1px solid transparent;
+      transition: background 0.15s, border-color 0.15s;
     }
-    .detail-item:hover { background: var(--border); }
+    .detail-item:hover { border-color: var(--border); }
     .detail-label {
-      font-size: 0.57rem; font-weight: 500;
-      text-transform: uppercase; letter-spacing: 0.05em;
-      color: var(--txt-3); margin-bottom: 3px;
+      font-size: 0.58rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--txt-3); margin-bottom: 4px;
     }
     .detail-val {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.66rem; font-weight: 500; color: var(--txt);
+      font-family: var(--font-mono);
+      font-size: 0.68rem; font-weight: 500; color: var(--txt);
       display: flex; align-items: center; gap: 4px; word-break: break-all;
     }
     .copy-btn {
@@ -450,22 +333,22 @@
     .copy-btn svg { width: 10px; height: 10px; }
 
     /* MITRE tags */
-    .mitre-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+    .mitre-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
     .mitre-tag {
-      font-size: 0.57rem; padding: 2px 6px; border-radius: 4px;
+      font-size: 0.58rem; padding: 3px 7px; border-radius: var(--radius-sm);
       background: var(--purple-dim); color: var(--purple);
-      font-family: 'JetBrains Mono', monospace; font-weight: 500;
+      font-family: var(--font-mono); font-weight: 600;
     }
 
     /* Triage actions */
     .detail-actions {
       display: flex; flex-wrap: wrap; gap: 8px;
-      margin-top: 12px; padding-top: 10px;
+      margin-top: 13px; padding-top: 11px;
       border-top: 1px solid var(--border);
     }
     .action-btn {
       display: inline-flex; align-items: center; justify-content: center;
-      min-height: 36px; padding: 6px 12px; border-radius: 7px;
+      min-height: 36px; padding: 6px 13px; border-radius: var(--radius);
       border: 1px solid var(--border); background: var(--surface-3);
       color: var(--txt-2); font-size: 0.75rem; font-weight: 600;
       font-family: inherit; cursor: pointer;
@@ -474,7 +357,7 @@
     .action-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
     .action-btn:active { transform: scale(0.97); }
     .action-btn.ghost {
-      min-height: 28px; padding: 4px 8px; font-size: 0.68rem; font-weight: 500;
+      min-height: 28px; padding: 4px 9px; font-size: 0.68rem; font-weight: 500;
       background: transparent;
     }
     .action-btn.acked {
@@ -482,7 +365,7 @@
     }
     .triage-bar {
       display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-      margin-top: 10px; font-size: 0.68rem; color: var(--txt-3);
+      margin-top: 11px; font-size: 0.68rem; color: var(--txt-3);
     }
     .ack-toggle {
       display: inline-flex; align-items: center; gap: 6px;
@@ -497,25 +380,23 @@
     }
 
     /* ─── Top attackers ─── */
-    .attacker-list { display: flex; flex-direction: column; gap: 4px; }
+    .attacker-list { display: flex; flex-direction: column; gap: 5px; }
     .attacker-row {
       display: grid;
       grid-template-columns: 16px auto minmax(0,1fr) minmax(40px,1fr) 28px;
-      gap: 8px; align-items: center;
-      padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--border);
-      border-radius: 7px; transition: border-color 0.14s, transform 0.14s;
+      gap: 9px; align-items: center;
+      padding: 9px 11px; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius); transition: border-color 0.14s, transform 0.14s;
       min-width: 0;
     }
-    .attacker-row:hover { border-color: var(--border-hover); }
-    .attacker-rank { font-family: var(--font-mono, 'Fira Code', monospace); font-size: 0.68rem; color: var(--txt-3); }
+    .attacker-row:hover { border-color: var(--border-hover); transform: translateX(1px); }
+    .attacker-rank { font-family: var(--font-mono); font-size: 0.68rem; color: var(--txt-3); }
     .attacker-name { font-size: 0.78rem; font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .attacker-bar-wrap { height: 4px; background: var(--surface-3); border-radius: 2px; overflow: hidden; width: 100%; }
-    .attacker-bar { height: 100%; border-radius: 2px; background: var(--danger); transition: width 0.35s ease; }
-    .attacker-count { font-family: var(--font-mono, 'Fira Code', monospace); font-size: 0.68rem; color: var(--txt-3); text-align: right; }
+    .attacker-bar-wrap { height: 5px; background: var(--surface-3); border-radius: 3px; overflow: hidden; width: 100%; }
+    .attacker-bar { height: 100%; border-radius: 3px; background: var(--danger); transition: width 0.35s ease; }
+    .attacker-count { font-family: var(--font-mono); font-size: 0.68rem; color: var(--txt-3); text-align: right; }
 
     /* ─── Utilities ─── */
-    .muted { color: var(--txt-3); }
-
     /* spacing / overflow hardening */
     .map-wrap, .side { min-width:0; min-height:0; }
     .side { overflow: hidden; }
@@ -527,22 +408,12 @@
       box-sizing: border-box;
     }
     .copy-btn { opacity: 0.7; min-width: 32px; min-height: 32px; }
-    .nav-link {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 6px 12px; min-height: 36px; border-radius: 6px;
-      border: 1px solid var(--border); background: var(--surface-2);
-      color: var(--txt-2); font-size: 0.75rem; font-weight: 500;
-      text-decoration: none; white-space: nowrap;
-      transition: border-color 0.15s, color 0.15s, background 0.15s;
-    }
-    .nav-link:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
-    .nav-link svg { width: 12px; height: 12px; }
 
     /* ═══════════════════════════════════════════
        RESPONSIVE
     ═══════════════════════════════════════════ */
     @media (max-width: 1100px) {
-      .shell { grid-template-columns: minmax(0,1fr) minmax(260px,320px); }
+      .shell { grid-template-columns: minmax(0,1fr) minmax(270px,320px); }
     }
     @media (max-width: 960px) {
       .shell {
@@ -553,6 +424,8 @@
       .pill-label { display: none; }
       .kpi-grid { grid-template-columns: 1fr 1fr; }
       .topbar-actions { margin-left: 0; width: 100%; justify-content: flex-end; }
+      .app-nav .tb-btn span { display: none; }
+      .app-nav .tb-btn { padding: 6px 9px; }
     }
     @media (max-width: 600px) {
       .brand h1 { font-size: 0.82rem; }
@@ -584,8 +457,9 @@
         <span class="brand-feed" id="feedState">connecting…</span>
       </div>
 
+      <nav class="app-nav" id="shellNav" aria-label="Primary"></nav>
+
       <div class="toolbar">
-        <a href="/submit" class="primary" style="text-decoration:none;display:inline-flex;align-items:center;font-weight:600;background:var(--accent);color:#fff;border-color:transparent">Submit</a>
         <select id="timeWindow" aria-label="Time window">
           <option value="all">Any time</option>
           <option value="900000">Last 15m</option>
@@ -648,11 +522,6 @@
         <span class="pill-label" id="themeLabel">Dark</span>
       </div>
 
-      <a href="/globe" class="nav-link">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-        Globe View
-      </a>
-
       <div class="clock" id="clock" aria-live="polite">--:--:--</div>
       </div>
     </header>
@@ -672,20 +541,28 @@
           <div class="section-title">Overview</div>
           <div class="kpi-grid">
             <div class="kpi kpi-total">
+              <div class="kpi-icon i-total"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
               <div class="kpi-label">Total</div>
-              <div class="kpi-value" id="kpiTotal">0</div>
+              <div class="kpi-value skeleton" id="kpiTotal">0</div>
+              <div id="kpiTotalSpark"></div>
             </div>
             <div class="kpi kpi-critical">
+              <div class="kpi-icon i-critical"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
               <div class="kpi-label">Critical</div>
-              <div class="kpi-value" id="kpiCritical">0</div>
+              <div class="kpi-value skeleton" id="kpiCritical">0</div>
+              <div id="kpiCriticalSpark"></div>
             </div>
             <div class="kpi kpi-high">
+              <div class="kpi-icon i-high"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
               <div class="kpi-label">High</div>
-              <div class="kpi-value" id="kpiHigh">0</div>
+              <div class="kpi-value skeleton" id="kpiHigh">0</div>
+              <div id="kpiHighSpark"></div>
             </div>
             <div class="kpi kpi-rest">
+              <div class="kpi-icon i-rest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
               <div class="kpi-label">Med + Low</div>
-              <div class="kpi-value" id="kpiRest">0</div>
+              <div class="kpi-value skeleton" id="kpiRest">0</div>
+              <div id="kpiRestSpark"></div>
             </div>
           </div>
         </section>
@@ -729,49 +606,57 @@
           </div>
         </section>
 
-        <!-- Detail -->
-        <section>
-          <div class="section-title">Selected Event</div>
-          <div id="detailContent">
-            <div class="detail-grid">
-              <div class="detail-item"><div class="detail-label">Type</div><div class="detail-val" id="detailType">—</div></div>
-              <div class="detail-item"><div class="detail-label">Severity</div><div class="detail-val" id="detailSeverity">—</div></div>
-              <div class="detail-item"><div class="detail-label">Region</div><div class="detail-val" id="detailRegion">—</div></div>
-              <div class="detail-item"><div class="detail-label">Origin</div><div class="detail-val" id="detailOrigin">—</div></div>
-              <div class="detail-item">
-                <div class="detail-label">IP Address</div>
-                <div class="detail-val">
-                  <span id="detailIp">—</span>
-                  <button class="copy-btn" id="copyIpBtn" title="Copy IP">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                    </svg>
-                  </button>
-                </div>
-              </div>
-              <div class="detail-item"><div class="detail-label">Timestamp</div><div class="detail-val" id="detailTime">—</div></div>
-            </div>
-            <div class="mitre-tags" id="mitreTags"></div>
-            <div class="detail-actions" id="detailActions" hidden>
-              <button type="button" class="action-btn" id="ackBtn">Ack</button>
-              <button type="button" class="action-btn" id="muteIpBtn" title="Mute this source IP for 15 minutes">Mute IP 15m</button>
-              <button type="button" class="action-btn" id="muteOriginBtn" title="Mute this origin country for 15 minutes">Mute origin 15m</button>
-            </div>
-            <div class="triage-bar" id="triageBar">
-              <span id="triageStatus">No mutes · Ready to ack</span>
-              <button type="button" class="action-btn ghost" id="clearMutesBtn">Clear mutes</button>
-              <label class="ack-toggle">
-                <input type="checkbox" id="hideAckedToggle" checked>
-                Hide acked
-              </label>
-            </div>
-          </div>
-        </section>
-
       </div>
     </aside>
   </div>
+
+  <!-- ═══ INCIDENT DETAIL DRAWER ═══ -->
+  <button type="button" class="drawer-backdrop" id="detailBackdrop" aria-hidden="true" tabindex="-1"></button>
+  <aside class="drawer" id="detailDrawer" aria-label="Incident detail" aria-hidden="true">
+    <div class="drawer-head">
+      <span class="drawer-title">Incident Detail</span>
+      <button type="button" class="drawer-close" id="detailCloseBtn" aria-label="Close incident detail">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body">
+      <div id="detailContent">
+        <div class="detail-grid">
+          <div class="detail-item"><div class="detail-label">Type</div><div class="detail-val" id="detailType">—</div></div>
+          <div class="detail-item"><div class="detail-label">Severity</div><div class="detail-val" id="detailSeverity">—</div></div>
+          <div class="detail-item"><div class="detail-label">Region</div><div class="detail-val" id="detailRegion">—</div></div>
+          <div class="detail-item"><div class="detail-label">Origin</div><div class="detail-val" id="detailOrigin">—</div></div>
+          <div class="detail-item">
+            <div class="detail-label">IP Address</div>
+            <div class="detail-val">
+              <span id="detailIp">—</span>
+              <button class="copy-btn" id="copyIpBtn" title="Copy IP">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="detail-item"><div class="detail-label">Timestamp</div><div class="detail-val" id="detailTime">—</div></div>
+        </div>
+        <div class="mitre-tags" id="mitreTags"></div>
+        <div class="detail-actions" id="detailActions" hidden>
+          <button type="button" class="action-btn" id="ackBtn">Ack</button>
+          <button type="button" class="action-btn" id="muteIpBtn" title="Mute this source IP for 15 minutes">Mute IP 15m</button>
+          <button type="button" class="action-btn" id="muteOriginBtn" title="Mute this origin country for 15 minutes">Mute origin 15m</button>
+        </div>
+        <div class="triage-bar" id="triageBar">
+          <span id="triageStatus">No mutes · Ready to ack</span>
+          <button type="button" class="action-btn ghost" id="clearMutesBtn">Clear mutes</button>
+          <label class="ack-toggle">
+            <input type="checkbox" id="hideAckedToggle" checked>
+            Hide acked
+          </label>
+        </div>
+      </div>
+    </div>
+  </aside>
 
   <script>
     /* ═══════════════════════════════════════════
@@ -789,7 +674,7 @@
       {c:"France",iso2:"FR",lat:48.85,lng:2.35}
     ];
     const types=["Phishing","DDoS","Malware","Ransomware","Brute Force","Data Breach"];
-    const sevColors={critical:"#ef4444",high:"#f59e0b",medium:"#3b82f6",low:"#10b981"};
+    const sevColors={critical:"#f0475c",high:"#f5a524",medium:"#5b6cff",low:"#34d399"};
     function isoBadge(iso){const code=(iso||"").toUpperCase()||"—";return `<span class="iso-badge" title="${code}">${code}</span>`;}
     const mitreMap={
       "Phishing":["T1566","T1598"],"DDoS":["T1498","T1499"],"Malware":["T1059","T1055"],
@@ -807,7 +692,8 @@
 
     let map, flowLayer, tileBase, tileLabels, pieChart, timelineChart;
     let selectedEventId=null, eventIdCounter=1;
-    let lastPurgeSoundAt=0, purgeEnabled=true, isDark=true;
+    let lastPurgeSoundAt=0, purgeEnabled=true;
+    let isDark=(SocShell.getTheme()?SocShell.getTheme()==="dark":true);
     let countryBordersLayer=null;
     let arcDuration=1800; // ms draw then vanish
     const countryArcRefs={}; // "key" → active arc count for ref-counted country highlights
@@ -833,6 +719,7 @@
       byId("themeIconSun").style.display=isDark?"none":"";
       byId("themeLabel").textContent=isDark?"Dark":"Light";
       byId("themeToggle").classList.toggle("on",!isDark);
+      SocShell.setTheme(isDark?"dark":"light");
       updateMapTiles(); updateChartColors(); updateBorderColors();
     }
     function toggleTheme(){ isDark=!isDark; applyTheme(); }
@@ -861,8 +748,8 @@
       if(!pieChart||!timelineChart)return;
       const gridC=getComputedStyle(document.documentElement).getPropertyValue("--chart-grid").trim();
       const txtC=getComputedStyle(document.documentElement).getPropertyValue("--chart-txt").trim();
-      const lineColor=isDark?"#3b82f6":"#2563eb";
-      const fillColor=isDark?"rgba(59,130,246,0.1)":"rgba(37,99,235,0.07)";
+      const lineColor=isDark?"#5b6cff":"#4453e8";
+      const fillColor=isDark?"rgba(91,108,255,0.12)":"rgba(68,83,232,0.08)";
       timelineChart.data.datasets[0].borderColor=lineColor;
       timelineChart.data.datasets[0].backgroundColor=fillColor;
       timelineChart.options.scales.x.grid.color=gridC;
@@ -874,20 +761,11 @@
 
     function updateBorderColors(){
       if(!countryBordersLayer)return;
-      const bc=isDark?"#1e2d45":"#cbd5e1";
+      const bc=isDark?"#232b47":"#e1e6f2";
       countryBordersLayer.eachLayer(l=>{
-        if(l.options.__cameroon){l.setStyle({color:"#3b82f6",weight:2,opacity:0.85,fillColor:"#3b82f6",fillOpacity:0.06});return;}
+        if(l.options.__cameroon){l.setStyle({color:"#5b6cff",weight:2,opacity:0.85,fillColor:"#5b6cff",fillOpacity:0.06});return;}
         if(!l.options.__activeAttackSource)l.setStyle({color:bc,weight:0.7,opacity:isDark?0.5:0.4});
       });
-    }
-
-    /* ═══════════════════════════════════════════
-       CLOCK
-    ═══════════════════════════════════════════ */
-    function tickClock(){
-      const d=new Date();
-      byId("clock").textContent=d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",second:"2-digit"})
-        +" — "+d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
     }
 
     function setFeedState(kind,text){
@@ -1178,12 +1056,12 @@
         const res=await fetch("https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson");
         if(!res.ok)return;
         const geojson=await res.json();
-        const bc=isDark?"#1e2d45":"#cbd5e1";
+        const bc=isDark?"#232b47":"#e1e6f2";
         countryBordersLayer=L.geoJSON(geojson,{
           style:(feature)=>{
             const props=feature?.properties||{};
             const isCM=(props.ISO_A2==="CM"||props.ISO_A2_EH==="CM"||(props.ADMIN||props.name||"").toLowerCase()==="cameroon");
-            if(isCM)return{color:"#3b82f6",weight:2.5,opacity:1,fillColor:"#3b82f6",fillOpacity:0.1};
+            if(isCM)return{color:"#5b6cff",weight:2.5,opacity:1,fillColor:"#5b6cff",fillOpacity:0.1};
             return{color:bc,weight:0.7,opacity:isDark?0.5:0.4,fillOpacity:0};
           },
           onEachFeature:(feature,layer)=>{
@@ -1196,15 +1074,15 @@
             layer.on("mousedown",e=>L.DomEvent.stop(e));
 
             if(iso2==="CM"){
-              layer.setStyle({color:"#3b82f6",weight:2,opacity:0.85,fillColor:"#3b82f6",fillOpacity:0.06});
+              layer.setStyle({color:"#5b6cff",weight:2,opacity:0.85,fillColor:"#5b6cff",fillOpacity:0.06});
               layer.options.__cameroon=true;
             }
 
-            layer.on("mouseover",()=>{if(!layer.options.__cameroon)layer.setStyle({color:"#3b82f6",weight:1.8,opacity:0.85});});
+            layer.on("mouseover",()=>{if(!layer.options.__cameroon)layer.setStyle({color:"#5b6cff",weight:1.8,opacity:0.85});});
             layer.on("mouseout",()=>{
-              if(layer.options.__cameroon){layer.setStyle({color:"#3b82f6",weight:2,opacity:0.85,fillColor:"#3b82f6",fillOpacity:0.06});return;}
+              if(layer.options.__cameroon){layer.setStyle({color:"#5b6cff",weight:2,opacity:0.85,fillColor:"#5b6cff",fillOpacity:0.06});return;}
               if(!layer.options.__activeAttackSource){
-                const dc=isDark?"#1e2d45":"#cbd5e1";
+                const dc=isDark?"#232b47":"#e1e6f2";
                 layer.setStyle({color:dc,weight:0.7,opacity:isDark?0.5:0.4});
               }
             });
@@ -1216,7 +1094,7 @@
           const name=(props.ADMIN||props.name||props.NAME||"").toLowerCase();
           if(name==="cameroon"||props.ISO_A2==="CM"||props.ISO_A2_EH==="CM"){
             l.options.__cameroon=true;
-            l.setStyle({color:"#3b82f6",weight:2.5,opacity:1,fillColor:"#3b82f6",fillOpacity:0.08});
+            l.setStyle({color:"#5b6cff",weight:2.5,opacity:1,fillColor:"#5b6cff",fillOpacity:0.08});
             l.bringToFront();
           }
         });
@@ -1233,12 +1111,12 @@
       if(!layer&&nN&&countryAliases[nN]){for(const a of countryAliases[nN]){layer=countryFeatureByName.get(a);if(layer)break;}}
       if(!layer&&nN){for(const[k,v]of countryFeatureByName.entries()){if(k.includes(nN)||nN.includes(k)){layer=v;break;}}}
       if(!layer){pendingCountryHighlights.set(`${nI}::${nN}`,true);return;}
-      const bc=sevColors[sev]||"#3b82f6";
+      const bc=sevColors[sev]||"#5b6cff";
       layer.options.__activeAttackSource=true;
       layer.setStyle({color:bc,weight:2.5,opacity:1,fillColor:bc,fillOpacity:0.06});
       setTimeout(()=>{
         layer.options.__activeAttackSource=false;
-        const dc=isDark?"#1e2d45":"#cbd5e1";
+        const dc=isDark?"#232b47":"#e1e6f2";
         layer.setStyle({color:dc,weight:0.7,opacity:isDark?0.5:0.4,fillOpacity:0});
       },3000);
     }
@@ -1260,7 +1138,7 @@
       if(layer){
         const isCM=(iso2==="CM"||name.toLowerCase()==="cameroon");
         layer.options.__activeAttackSource=true;
-        layer.setStyle({color:sevColors[sev]||"#3b82f6",weight:isCM?3:2.5,opacity:1,fillColor:sevColors[sev]||"#3b82f6",fillOpacity:isCM?0.14:0.08});
+        layer.setStyle({color:sevColors[sev]||"#5b6cff",weight:isCM?3:2.5,opacity:1,fillColor:sevColors[sev]||"#5b6cff",fillOpacity:isCM?0.14:0.08});
       }
       if(dur<=0)return; // persistent — never restore
       setTimeout(()=>{
@@ -1270,9 +1148,9 @@
           const isCM=(iso2==="CM"||name.toLowerCase()==="cameroon");
           if(isCM){
             layer.options.__cameroon=true;
-            layer.setStyle({color:"#3b82f6",weight:2.5,opacity:1,fillColor:"#3b82f6",fillOpacity:0.1});
+            layer.setStyle({color:"#5b6cff",weight:2.5,opacity:1,fillColor:"#5b6cff",fillOpacity:0.1});
           }else{
-            const dc=isDark?"#1e2d45":"#cbd5e1";
+            const dc=isDark?"#232b47":"#e1e6f2";
             layer.setStyle({color:dc,weight:0.7,opacity:isDark?0.5:0.4,fillOpacity:0});
           }
         }
@@ -1293,14 +1171,14 @@
        CHARTS
     ═══════════════════════════════════════════ */
     function initCharts(){
-      Chart.defaults.font={family:"'Fira Sans', sans-serif",size:10};
-      const txtC=isDark?"#475569":"#94a3b8";
-      const gridC=isDark?"rgba(148,163,184,0.055)":"rgba(0,0,0,0.04)";
+      Chart.defaults.font={family:"'Inter', sans-serif",size:10};
+      const txtC=isDark?"#6b7494":"#7b84a4";
+      const gridC=isDark?"rgba(170,179,207,0.08)":"rgba(13,17,32,0.06)";
 
       pieChart=new Chart(byId("typeChart"),{
         type:"doughnut",
         data:{labels:types,datasets:[{data:types.map(t=>stats.byType[t]),
-          backgroundColor:["#3b82f6","#ec4899","#f59e0b","#ef4444","#8b5cf6","#10b981"],
+          backgroundColor:["#5b6cff","#ec4899","#f5a524","#f0475c","#a78bfa","#34d399"],
           borderWidth:0,hoverBorderWidth:2,hoverBorderColor:"rgba(255,255,255,0.2)"}]},
         options:{responsive:true,maintainAspectRatio:false,
           plugins:{legend:{display:false}},cutout:"70%",animation:{duration:350}}
@@ -1308,8 +1186,8 @@
 
       timelineChart=new Chart(byId("timelineChart"),{
         type:"line",
-        data:{labels:[],datasets:[{data:[],borderColor:"#3b82f6",
-          backgroundColor:isDark?"rgba(59,130,246,0.1)":"rgba(37,99,235,0.07)",
+        data:{labels:[],datasets:[{data:[],borderColor:"#5b6cff",
+          backgroundColor:isDark?"rgba(91,108,255,0.12)":"rgba(68,83,232,0.08)",
           fill:true,pointRadius:0,tension:.4,borderWidth:1.5}]},
         options:{responsive:true,maintainAspectRatio:false,
           plugins:{legend:{display:false}},
@@ -1324,11 +1202,21 @@
     /* ═══════════════════════════════════════════
        RENDERING
     ═══════════════════════════════════════════ */
+    const kpiHistory={total:[],critical:[],high:[],rest:[]};
     function renderStats(){
       byId("kpiTotal").textContent=stats.total;
       byId("kpiCritical").textContent=stats.critical;
       byId("kpiHigh").textContent=stats.high;
       byId("kpiRest").textContent=stats.medium+stats.low;
+      [...document.querySelectorAll(".kpi-value")].forEach(el=>el.classList.remove("skeleton"));
+      SocShell.pushHistory(kpiHistory.total,stats.total);
+      SocShell.pushHistory(kpiHistory.critical,stats.critical);
+      SocShell.pushHistory(kpiHistory.high,stats.high);
+      SocShell.pushHistory(kpiHistory.rest,stats.medium+stats.low);
+      byId("kpiTotalSpark").innerHTML=SocShell.sparklineSvg(kpiHistory.total);
+      byId("kpiCriticalSpark").innerHTML=SocShell.sparklineSvg(kpiHistory.critical);
+      byId("kpiHighSpark").innerHTML=SocShell.sparklineSvg(kpiHistory.high);
+      byId("kpiRestSpark").innerHTML=SocShell.sparklineSvg(kpiHistory.rest);
       pieChart.data.datasets[0].data=Object.values(stats.byType);
       pieChart.update("none");
     }
@@ -1397,7 +1285,7 @@
     }
 
     function playShockwave(lat,lng,sev){
-      const c=sevColors[sev]||"#3b82f6";
+      const c=sevColors[sev]||"#5b6cff";
       const ringCount=sev==="critical"?3:sev==="high"?2:1;
       const maxR=sev==="critical"?48:sev==="high"?36:24;
       const dur=sev==="critical"?950:720;
@@ -1597,9 +1485,30 @@
     // Filter changes: clear sticky arcs only. Live events still animate via consume().
     function renderMapFromHistory(){ clearDynamicMap(); }
 
+    function openDrawer(){
+      byId("detailDrawer").classList.add("open");
+      byId("detailDrawer").setAttribute("aria-hidden","false");
+      byId("detailBackdrop").classList.add("open");
+      byId("detailBackdrop").setAttribute("aria-hidden","false");
+    }
+    function closeDrawer(){
+      byId("detailDrawer").classList.remove("open");
+      byId("detailDrawer").setAttribute("aria-hidden","true");
+      byId("detailBackdrop").classList.remove("open");
+      byId("detailBackdrop").setAttribute("aria-hidden","true");
+    }
+    function wireDrawer(){
+      byId("detailCloseBtn").onclick=closeDrawer;
+      byId("detailBackdrop").onclick=closeDrawer;
+      document.addEventListener("keydown",e=>{
+        if(e.key==="Escape"&&byId("detailDrawer").classList.contains("open"))closeDrawer();
+      });
+    }
+
     function showDetail(e){
       selectedEventId=e.id;
       selectedEvent=e;
+      openDrawer();
       if(ackedIds.has(String(e.id)))e.acked=true;
       byId("detailType").textContent=e.type;
       byId("detailSeverity").innerHTML=`<span class="sev sev-${e.sev}">${e.sev}</span>`;
@@ -1654,10 +1563,10 @@
       }).slice(-maxEvents).reverse();
       wrap.innerHTML="";
       if(!visible.length){wrap.innerHTML=`<span class="muted" style="font-size:0.68rem;padding:8px 0;display:block">No events in this window…</span>`;return;}
-      visible.forEach(e=>{
+      visible.forEach((e,i)=>{
         if(ackedIds.has(String(e.id)))e.acked=true;
         const d=document.createElement("div");
-        d.className=`ev${selectedEventId===e.id?" active":""}${e.acked?" acked":""}`;
+        d.className=`ev${selectedEventId===e.id?" active":""}${e.acked?" acked":""}${i===0?" row-in":""}`;
         d.style.borderLeftColor=sevColors[e.sev];
         d.innerHTML=`<span class="ev-name">${e.type}</span><span class="sev sev-${e.sev}">${e.sev}</span>${e.acked?`<span class="ack-mark">acked</span>`:""}
           <div class="ev-meta">${e.region} · ${e.origin} · ${e.source}</div>
@@ -1798,9 +1707,11 @@
     }
 
     async function boot(){
+      SocShell.init({active:"map"});
+      wireDrawer();
       loadTriageState();
-      tickClock(); setInterval(tickClock,1000);
       initMap(); initCharts(); bootControls();
+      applyTheme();
       recomputeAggregates();
       await pullApi();
       setInterval(pullApi,5000);

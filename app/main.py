@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import STATIC_DIR
@@ -34,8 +34,8 @@ if STATIC_DIR.exists():
 
 
 @app.get("/")
-async def root():
-    return RedirectResponse(url="/map")
+async def dashboard() -> HTMLResponse:
+    return HTMLResponse((STATIC_DIR / "dashboard.html").read_text(encoding="utf-8"))
 
 
 @app.get("/map")

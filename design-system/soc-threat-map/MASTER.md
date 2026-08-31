@@ -17,31 +17,35 @@
 
 ### Color Palette
 
-| Role | Hex | CSS Variable |
-|------|-----|--------------|
-| Primary | `#0F172A` | `--color-primary` |
-| On Primary | `#FFFFFF` | `--color-on-primary` |
-| Secondary | `#1E293B` | `--color-secondary` |
-| Accent/CTA | `#22C55E` | `--color-accent` |
-| Background | `#020617` | `--color-background` |
-| Foreground | `#F8FAFC` | `--color-foreground` |
-| Muted | `#1A1E2F` | `--color-muted` |
-| Border | `#334155` | `--color-border` |
-| Destructive | `#EF4444` | `--color-destructive` |
-| Ring | `#0F172A` | `--color-ring` |
+> Implemented in `/static/soc-ui.css` as the single source of truth — all three pages (`map.html`, `globe.html`, `submit.html`) read tokens from here, none redefine their own.
 
-**Color Notes:** Dark bg + green positive indicators
+| Role | Dark Hex | Light Hex | CSS Variable |
+|------|----------|-----------|--------------|
+| Background | `#05060D` | `#EEF1F8` | `--bg` |
+| Surface | `#0D1020` | `#FFFFFF` | `--surface` |
+| Surface 2 | `#141A2E` | `#F6F8FD` | `--surface-2` |
+| Border | `#232B47` | `#E1E6F2` | `--border` |
+| Text | `#F4F6FC` | `#0D1120` | `--txt` |
+| Text Muted | `#6B7494` | `#7B84A4` | `--txt-3` |
+| Accent (indigo) | `#5B6CFF` | `#4453E8` | `--accent` |
+| Accent 2 (cyan) | `#22D3EE` | `#0891B2` | `--accent-2` |
+| Ok | `#34D399` | `#0F9D67` | `--ok` |
+| Warn | `#F5A524` | `#C07A05` | `--warn` |
+| Danger | `#F0475C` | `#DC2B45` | `--danger` |
+| Purple (MITRE tags) | `#A78BFA` | `#7C5CF0` | `--purple` |
+
+**Color Notes:** Dark bg + glass surfaces (translucent + `backdrop-filter: blur`) + ambient radial-gradient mesh glow behind topbars. Status colors unchanged in meaning (critical/high/medium/low), retuned for contrast.
 
 ### Typography
 
-- **Heading Font:** Fira Code
-- **Body Font:** Fira Sans
-- **Mood:** dashboard, data, analytics, code, technical, precise
-- **Google Fonts:** [Fira Code + Fira Sans](https://fonts.google.com/share?selection.family=Fira+Code:wght@400;500;600;700|Fira+Sans:wght@300;400;500;600;700)
+- **UI/Body Font:** Inter
+- **Data/Mono Font:** JetBrains Mono
+- **Mood:** dashboard, data, analytics, glass, premium ops console
+- **Google Fonts:** [Inter + JetBrains Mono](https://fonts.google.com/share?selection.family=Inter:wght@400;500;600;700;800|JetBrains+Mono:wght@400;500;600;700)
 
 **CSS Import:**
 ```css
-@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 ```
 
 ### Spacing Variables

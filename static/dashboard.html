@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>(function(){try{var t=localStorage.getItem('soc-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <title>Camtel SOC — Security Operations</title>
+  <link rel="stylesheet" href="/static/soc-ui.css">
+  <script src="/static/shell.js"></script>
+  <style>
+    body { min-height: 100dvh; padding: 20px 20px 64px; }
+    .wrap { max-width: 1180px; margin: 0 auto; width: 100%; }
+
+    .topbar {
+      position: relative;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+      padding: 12px 18px; border-radius: var(--radius-xl);
+      background: var(--glass-bg); border: 1px solid var(--glass-border);
+      backdrop-filter: blur(var(--glass-blur)); -webkit-backdrop-filter: blur(var(--glass-blur));
+      box-shadow: var(--shadow-sm);
+    }
+    .topbar::before {
+      content: ''; position: absolute; top: -70%; left: 0; width: 320px; height: 240%;
+      background: radial-gradient(closest-side, var(--mesh-1), transparent 70%);
+      pointer-events: none; z-index: -1; border-radius: inherit;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; margin-right: 6px; }
+    .brand h1 { font-size: 0.9rem; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+    .clock { font-family: var(--font-mono); font-size: 0.68rem; color: var(--txt-3); white-space: nowrap; }
+
+    .kpi-icon.i-total    { color: var(--accent); }
+    .kpi-icon.i-critical { color: var(--danger); }
+    .kpi-icon.i-high     { color: var(--warn); }
+    .kpi-icon.i-rest     { color: var(--purple); }
+    .kpi .sparkline { color: currentColor; margin-top: 6px; }
+
+    .recent-feed { display: flex; flex-direction: column; gap: 7px; }
+    .recent-row {
+      display: grid; grid-template-columns: 3px 1fr auto; gap: 12px; align-items: center;
+      background: var(--glass-bg); border: 1px solid var(--glass-border);
+      backdrop-filter: blur(var(--glass-blur)); -webkit-backdrop-filter: blur(var(--glass-blur));
+      border-radius: var(--radius); padding: 11px 14px;
+      transition: border-color var(--duration) var(--ease), transform var(--duration) var(--ease);
+    }
+    .recent-row:hover { border-color: var(--border-hover); transform: translateX(2px); }
+    .recent-stripe { align-self: stretch; border-radius: 2px; }
+    .recent-main { min-width: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+    .recent-type { font-weight: 600; font-size: 0.85rem; }
+    .recent-meta { font-size: 0.72rem; color: var(--txt-3); }
+    .recent-time { font-family: var(--font-mono); font-size: 0.72rem; color: var(--txt-3); white-space: nowrap; }
+    .recent-empty { padding: 22px; text-align: center; color: var(--txt-3); font-size: 0.85rem; }
+
+    .footer-note { margin-top: 40px; text-align: center; color: var(--txt-3); font-size: 0.75rem; }
+
+    @media (max-width: 640px) {
+      .hero h1 { font-size: 1.6rem; }
+      .recent-main { flex-direction: column; align-items: flex-start; gap: 2px; }
+    }
+  </style>
+</head>
+<body class="bg-mesh">
+  <div class="wrap">
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <h1>Camtel SOC</h1>
+      </div>
+      <nav class="app-nav" id="shellNav" aria-label="Primary"></nav>
+      <div class="topbar-actions">
+        <span class="feed-badge" id="feedState">connecting…</span>
+        <button type="button" class="pill-widget" id="themeToggle" aria-label="Toggle color theme" aria-pressed="true" title="Switch light / dark mode">
+          <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
+          <span class="pill-label" id="themeLabel">Dark</span>
+        </button>
+        <div class="clock" id="clock">--:--:--</div>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-eyebrow">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        LIVE THREAT INTELLIGENCE
+      </div>
+      <h1>Real-time visibility into attacks targeting Camtel infrastructure.</h1>
+      <p>FortiSIEM incidents stream in over a live webhook feed, get geolocated, and are visualized as they happen. This overview summarizes current activity — drill into the interactive map or 3D globe for full detail.</p>
+      <div class="actions" style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap">
+        <a href="/map" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/></svg>
+          Open Live Map
+        </a>
+        <a href="/globe" class="btn btn-secondary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          View Globe
+        </a>
+      </div>
+    </section>
+
+    <div class="stat-strip">
+      <div class="kpi kpi-total">
+        <div class="kpi-icon i-total"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+        <div class="kpi-label">Total Incidents</div>
+        <div class="kpi-value skeleton" id="kpiTotal">0</div>
+        <div id="kpiTotalSpark"></div>
+      </div>
+      <div class="kpi kpi-critical">
+        <div class="kpi-icon i-critical"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
+        <div class="kpi-label">Critical</div>
+        <div class="kpi-value skeleton" id="kpiCritical">0</div>
+        <div id="kpiCriticalSpark"></div>
+      </div>
+      <div class="kpi kpi-high">
+        <div class="kpi-icon i-high"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
+        <div class="kpi-label">High</div>
+        <div class="kpi-value skeleton" id="kpiHigh">0</div>
+        <div id="kpiHighSpark"></div>
+      </div>
+      <div class="kpi kpi-rest">
+        <div class="kpi-icon i-rest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+        <div class="kpi-label">Medium + Low</div>
+        <div class="kpi-value skeleton" id="kpiRest">0</div>
+        <div id="kpiRestSpark"></div>
+      </div>
+    </div>
+
+    <div class="section-heading">
+      <h2>Recent Incidents</h2>
+      <a href="/map" class="tb-btn">Full live feed</a>
+    </div>
+    <div class="recent-feed" id="recentFeed">
+      <div class="recent-empty skeleton" style="border-radius:var(--radius)">Waiting for incidents…</div>
+    </div>
+
+    <div class="section-heading">
+      <h2>Explore</h2>
+    </div>
+    <div class="nav-card-grid">
+      <a href="/map" class="nav-card">
+        <div class="nav-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg></div>
+        <h3>Live Threat Map</h3>
+        <p>Interactive Leaflet map with animated attack arcs, filters, triage actions and analytics.</p>
+        <span class="nav-card-arrow">Open map <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span>
+      </a>
+      <a href="/globe" class="nav-card">
+        <div class="nav-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
+        <h3>3D Threat Globe</h3>
+        <p>A rotating WebGL globe with real-time attack arcs arriving from origin countries.</p>
+        <span class="nav-card-arrow">Open globe <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span>
+      </a>
+      <a href="/submit" class="nav-card">
+        <div class="nav-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+        <h3>Submit Incident</h3>
+        <p>Manually push a FortiSIEM webhook payload — useful for testing and demos.</p>
+        <span class="nav-card-arrow">Open form <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span>
+      </a>
+    </div>
+
+    <div class="footer-note">FortiSIEM incidents arrive via webhook push · this view polls <code class="mono">/api/threats/live</code> every 5s</div>
+  </div>
+
+  <script>
+    const byId = id => document.getElementById(id);
+    const api = "/api/threats/live";
+    const sevColors = { critical: "var(--danger)", high: "var(--warn)", medium: "var(--accent)", low: "var(--ok)" };
+    const seenIncidentIds = new Set();
+    const recent = [];
+    const stats = { total: 0, critical: 0, high: 0, medium: 0, low: 0 };
+    const kpiHistory = { total: [], critical: [], high: [], rest: [] };
+    let isDark = true;
+
+    function normalizeSeverity(raw) {
+      const v = String(raw || "").toLowerCase();
+      if (["critical", "crit", "5", "sev5"].some(x => v.includes(x))) return "critical";
+      if (["high", "4", "sev4"].some(x => v.includes(x))) return "high";
+      if (["medium", "med", "3", "sev3"].some(x => v.includes(x))) return "medium";
+      return "low";
+    }
+
+    function applyTheme() {
+      document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+      byId("themeIconMoon").style.display = isDark ? "" : "none";
+      byId("themeIconSun").style.display = isDark ? "none" : "";
+      byId("themeLabel").textContent = isDark ? "Dark" : "Light";
+      byId("themeToggle").classList.toggle("on", !isDark);
+      byId("themeToggle").setAttribute("aria-pressed", String(isDark));
+      SocShell.setTheme(isDark ? "dark" : "light");
+    }
+    (function initTheme() {
+      const stored = SocShell.getTheme();
+      isDark = stored ? stored === "dark" : true;
+      applyTheme();
+    })();
+    byId("themeToggle").onclick = () => { isDark = !isDark; applyTheme(); };
+
+    function setFeedState(kind, text) {
+      const el = byId("feedState");
+      el.className = "feed-badge";
+      if (kind === "warn") { el.style.background = "var(--warn-dim)"; el.style.color = "var(--warn)"; }
+      else if (kind === "bad") { el.style.background = "var(--danger-dim)"; el.style.color = "var(--danger)"; }
+      else { el.style.background = "var(--ok-dim)"; el.style.color = "var(--ok)"; }
+      el.textContent = text;
+    }
+
+    function renderKpis() {
+      byId("kpiTotal").textContent = stats.total;
+      byId("kpiCritical").textContent = stats.critical;
+      byId("kpiHigh").textContent = stats.high;
+      byId("kpiRest").textContent = stats.medium + stats.low;
+      [byId("kpiTotal"), byId("kpiCritical"), byId("kpiHigh"), byId("kpiRest")].forEach(el => el.classList.remove("skeleton"));
+      const feedEmpty = document.querySelector(".recent-empty");
+      if (feedEmpty) feedEmpty.classList.remove("skeleton");
+
+      SocShell.pushHistory(kpiHistory.total, stats.total);
+      SocShell.pushHistory(kpiHistory.critical, stats.critical);
+      SocShell.pushHistory(kpiHistory.high, stats.high);
+      SocShell.pushHistory(kpiHistory.rest, stats.medium + stats.low);
+      byId("kpiTotalSpark").innerHTML = SocShell.sparklineSvg(kpiHistory.total);
+      byId("kpiCriticalSpark").innerHTML = SocShell.sparklineSvg(kpiHistory.critical);
+      byId("kpiHighSpark").innerHTML = SocShell.sparklineSvg(kpiHistory.high);
+      byId("kpiRestSpark").innerHTML = SocShell.sparklineSvg(kpiHistory.rest);
+    }
+
+    function renderRecent() {
+      const wrap = byId("recentFeed");
+      if (!recent.length) { wrap.innerHTML = '<div class="recent-empty">Waiting for incidents…</div>'; return; }
+      wrap.innerHTML = recent.slice(-8).reverse().map(e => `
+        <div class="recent-row">
+          <div class="recent-stripe" style="background:${sevColors[e.sev]}"></div>
+          <div class="recent-main">
+            <span class="recent-type">${e.type}</span>
+            <span class="sev sev-${e.sev}">${e.sev}</span>
+            <span class="recent-meta">${e.origin} → ${e.region} · ${e.ip}</span>
+          </div>
+          <div class="recent-time">${e.time.toLocaleTimeString()}</div>
+        </div>`).join("");
+    }
+
+    function incidentToEvent(inc) {
+      const oc = inc.origin?.country || "Unknown";
+      return {
+        region: inc.target?.city || inc.target?.country || "Target",
+        origin: oc,
+        type: inc.attack_name || inc.title || "Incident",
+        sev: normalizeSeverity(inc.severity),
+        ip: inc.source_ip || "—",
+        time: new Date(inc.timestamp || Date.now())
+      };
+    }
+
+    function consume(e) {
+      recent.push(e);
+      if (recent.length > 60) recent.shift();
+      stats.total++; stats[e.sev] = (stats[e.sev] || 0) + 1;
+    }
+
+    async function pullApi() {
+      try {
+        const res = await fetch(api);
+        if (!res.ok) throw new Error();
+        const p = await res.json();
+        const count = p?.source_status?.incident_count || "0";
+        setFeedState(p?.status === "success" ? "ok" : "warn", `${count} incidents · live`);
+        (Array.isArray(p.incidents) ? p.incidents : []).forEach(inc => {
+          if (seenIncidentIds.has(inc.id)) return;
+          seenIncidentIds.add(inc.id);
+          consume(incidentToEvent(inc));
+        });
+        renderKpis();
+        renderRecent();
+      } catch { setFeedState("bad", "API unavailable"); }
+    }
+
+    SocShell.init({ active: "dashboard" });
+    pullApi();
+    setInterval(pullApi, 5000);
+  </script>
+</body>
+</html>

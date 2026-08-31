@@ -17,8 +17,12 @@ soc-threat-map/
       incidents.py   # Webhook + form routes
       threats.py     # Live feed API
   static/
+    dashboard.html   # Landing / overview page (served at "/")
     map.html         # Threat map UI
+    globe.html       # 3D threat globe UI
     submit.html      # Manual incident form
+    shell.js         # Shared app-shell (nav, theme persistence, clock, sparklines)
+    soc-ui.css       # Shared design-token system
   requirements.txt
 ```
 
@@ -40,7 +44,9 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
 | URL | Description |
 |-----|-------------|
+| http://127.0.0.1:8000/ | Dashboard / overview landing page |
 | http://127.0.0.1:8000/map | Live threat map |
+| http://127.0.0.1:8000/globe | 3D threat globe |
 | http://127.0.0.1:8000/submit | Submit incident via textarea form |
 | http://127.0.0.1:8000/docs | Swagger API docs |
 | POST /api/incident | FortiSIEM webhook endpoint |
