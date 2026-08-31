@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Submit Incident — Camtel SOC</title>
+  <link rel="stylesheet" href="/static/soc-ui.css">
+  <style>
+    body {
+      min-height: 100dvh;
+      padding: 20px 16px 48px;
+      transition: background 0.3s, color 0.3s;
+      touch-action: manipulation;
+      overflow-x: hidden;
+    }
+    .wrap { max-width: 900px; margin: 0 auto; width: 100%; }
+
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 28px; flex-wrap: wrap;
+    }
+    .nav-brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 700; font-size: 0.95rem; text-decoration: none; color: var(--txt);
+    }
+    .nav-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .page-header { margin-bottom: 24px; }
+    .page-header h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .page-header p { color: var(--txt-2); font-size: 0.95rem; line-height: 1.6; max-width: 560px; }
+
+    .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 16px; }
+    @media (max-width: 760px) {
+      .grid { grid-template-columns: 1fr; }
+      .nav { flex-direction: column; align-items: flex-start; }
+      .page-header h1 { font-size: 1.35rem; }
+      textarea { min-height: 260px; }
+      .theme-fab { bottom: 12px; right: 12px; }
+    }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px;
+      transition: background 0.3s, border-color 0.3s;
+    }
+    .card-title {
+      font-size: 0.75rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.07em;
+      color: var(--txt-3); margin-bottom: 14px;
+      padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+
+    label { display: block; font-size: 0.875rem; font-weight: 500; color: var(--txt-2); margin-bottom: 8px; }
+    textarea {
+      width: 100%; min-height: 340px; resize: vertical;
+      background: var(--surface-2); color: var(--txt);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 14px 16px;
+      font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.55;
+      transition: border-color var(--duration), box-shadow var(--duration);
+    }
+    textarea:focus-visible {
+      border-color: var(--accent);
+      box-shadow: var(--focus-ring);
+    }
+
+    .actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+
+    .result-pre {
+      display: none; margin-top: 12px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px; overflow: auto;
+      font-family: var(--font-mono); font-size: 0.75rem;
+      line-height: 1.5; color: var(--txt-2); max-height: 220px;
+    }
+    .result-pre.show { display: block; }
+
+    .sample-list { display: flex; flex-direction: column; gap: 8px; }
+    .sample-item {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px 14px; cursor: pointer;
+      text-align: left; width: 100%; font-family: inherit; color: inherit;
+      transition: border-color var(--duration), background var(--duration), transform var(--duration);
+    }
+    .sample-item:hover { border-color: var(--accent); background: var(--accent-dim); }
+    .sample-item:active { transform: scale(0.98); }
+    .sample-name { font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .sample-desc { font-size: 0.78rem; color: var(--txt-3); line-height: 1.4; }
+
+    .hint {
+      font-size: 0.78rem; color: var(--txt-2); margin-top: 8px; line-height: 1.55;
+    }
+    .hint code {
+      font-family: var(--font-mono); font-size: 0.75rem;
+      background: var(--surface-3); padding: 2px 5px; border-radius: 4px; color: var(--txt);
+    }
+
+    .theme-fab {
+      position: fixed; bottom: 20px; right: 20px; z-index: 40;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="nav" aria-label="Primary">
+      <a href="/map" class="nav-brand">
+        <div class="nav-brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        Camtel SOC
+      </a>
+      <div class="nav-links">
+        <a href="/map">Threat Map</a>
+        <a href="/globe">Globe</a>
+        <a href="/docs">API Docs</a>
+        <a href="/submit" class="active" aria-current="page">Submit</a>
+      </div>
+    </nav>
+
+    <header class="page-header">
+      <h1>Submit FortiSIEM Incident</h1>
+      <p>Paste the raw FortiSIEM webhook JSON payload. The server will parse it, resolve GeoIP for source and target, and push it live to the threat map.</p>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-title">Incident JSON Payload</div>
+        <form method="post" action="/submit" id="form">
+          <label for="payload">Paste JSON below</label>
+          <textarea id="payload" name="payload" spellcheck="false" aria-describedby="payloadHint"></textarea>
+          <div class="hint" id="payloadHint">
+            Expected structure: <code>attachments[0].content.body</code> array with key-value text fields, or a flat JSON object with <code>severity</code>, <code>source_ip</code>, <code>target_ip</code> fields.
+          </div>
+          <div class="actions">
+            <button type="submit" class="btn btn-primary" id="submitFormBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              Submit Incident
+            </button>
+            <button type="button" class="btn btn-secondary" id="submitJson">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              Submit via API
+            </button>
+            <button type="button" class="btn btn-secondary" id="randomizeIpBtn" title="Replace Source IP with a random public address">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+              Randomize Source IP
+            </button>
+            <button type="button" class="btn btn-secondary" id="clearBtn">Clear</button>
+          </div>
+        </form>
+        <div id="message" class="alert" role="status" aria-live="polite"></div>
+        <pre id="result" class="result-pre" aria-label="Parsed incident result"></pre>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="card-title">Quick Samples</div>
+          <div class="sample-list" id="sampleList" role="list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <button type="button" class="pill-widget theme-fab" id="themeToggle" aria-label="Toggle color theme" aria-pressed="true" title="Switch light / dark mode">
+    <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
+    <span class="pill-label" id="themeLabel">Dark</span>
+  </button>
+
+  <script>
+    const samples = [
+      {
+        name: "Critical — Ransomware",
+        sev: "critical",
+        desc: "Ransomware attack from China targeting Yaoundé",
+        payload: {
+          attachments: [{ content: { body: [
+            { text: "**General Information**" },
+            { text: "Severity : CRITICAL" },
+            { text: "Incident Title : Ransomware Detected" },
+            { text: "**Incident Source**" },
+            { text: "Source IP : 112.17.46.30" },
+            { text: "**Incident Target**" },
+            { text: "Target IP : 165.211.16.106" },
+            { text: "**Incident Detail**" },
+            { text: "Attack Name : Ransomware" },
+            { text: "Signature Id : 16777324" }
+          ]}}]
+        }
+      },
+      {
+        name: "High — Brute Force",
+        sev: "high",
+        desc: "SSH brute force from Russia",
+        payload: {
+          attachments: [{ content: { body: [
+            { text: "**General Information**" },
+            { text: "Severity : HIGH" },
+            { text: "Incident Title : SSH Brute Force" },
+            { text: "**Incident Source**" },
+            { text: "Source IP : 185.220.101.45" },
+            { text: "**Incident Target**" },
+            { text: "Target IP : 196.207.4.18" },
+            { text: "**Incident Detail**" },
+            { text: "Attack Name : Brute Force" },
+            { text: "Signature Id : 10023" }
+          ]}}]
+        }
+      },
+      {
+        name: "Medium — Phishing",
+        sev: "medium",
+        desc: "Spear phishing attempt from Nigeria",
+        payload: {
+          attachments: [{ content: { body: [
+            { text: "**General Information**" },
+            { text: "Severity : MEDIUM" },
+            { text: "Incident Title : Phishing Email Detected" },
+            { text: "**Incident Source**" },
+            { text: "Source IP : 197.255.127.10" },
+            { text: "**Incident Target**" },
+            { text: "Target IP : 165.211.16.50" },
+            { text: "**Incident Detail**" },
+            { text: "Attack Name : Phishing" },
+            { text: "Signature Id : 9001" }
+          ]}}]
+        }
+      },
+      {
+        name: "High — DDoS Flood",
+        sev: "high",
+        desc: "UDP flood from United States",
+        payload: {
+          attachments: [{ content: { body: [
+            { text: "**General Information**" },
+            { text: "Severity : HIGH" },
+            { text: "Incident Title : DDoS Flood Detected" },
+            { text: "**Incident Source**" },
+            { text: "Source IP : 104.21.37.208" },
+            { text: "**Incident Target**" },
+            { text: "Target IP : 165.211.16.80" },
+            { text: "**Incident Detail**" },
+            { text: "Attack Name : DDoS" },
+            { text: "Signature Id : 5500" }
+          ]}}]
+        }
+      }
+    ];
+
+    let isDark = true;
+    function applyTheme() {
+      document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+      document.getElementById("themeIconMoon").style.display = isDark ? "" : "none";
+      document.getElementById("themeIconSun").style.display = isDark ? "none" : "";
+      document.getElementById("themeLabel").textContent = isDark ? "Dark" : "Light";
+      document.getElementById("themeToggle").classList.toggle("on", !isDark);
+      document.getElementById("themeToggle").setAttribute("aria-pressed", String(isDark));
+    }
+    document.getElementById("themeToggle").onclick = () => { isDark = !isDark; applyTheme(); };
+
+    const list = document.getElementById("sampleList");
+    samples.forEach((s) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "sample-item";
+      el.setAttribute("role", "listitem");
+      el.innerHTML = `
+        <div class="sample-name">${s.name}<span class="sev sev-${s.sev}">${s.sev}</span></div>
+        <div class="sample-desc">${s.desc}</div>
+      `;
+      el.onclick = () => {
+        document.getElementById("payload").value = JSON.stringify(s.payload, null, 2);
+        document.getElementById("payload").focus();
+      };
+      list.appendChild(el);
+    });
+
+    if (!document.getElementById("payload").value) {
+      document.getElementById("payload").value = JSON.stringify(samples[0].payload, null, 2);
+    }
+
+    const params = new URLSearchParams(location.search);
+    const msg = document.getElementById("message");
+    const result = document.getElementById("result");
+    if (params.get("ok") === "1") {
+      msg.className = "alert alert-ok show";
+      msg.textContent = `Incident submitted successfully (id: ${params.get("id") || "unknown"}). Open the threat map to see it.`;
+    }
+
+    document.getElementById("clearBtn").onclick = () => {
+      document.getElementById("payload").value = "";
+      msg.className = "alert"; result.className = "result-pre";
+      msg.textContent = "";
+      document.getElementById("payload").focus();
+    };
+
+    // Public-looking sample origins for varied GeoIP on the map
+    const RANDOM_SOURCE_IPS = [
+      "112.17.46.30", "185.220.101.45", "197.255.127.10", "104.21.37.208",
+      "45.33.32.156", "91.219.237.88", "103.27.203.11", "200.89.120.44",
+      "41.77.120.18", "5.188.206.74", "123.30.148.22", "77.247.181.162",
+      "8.8.8.8", "1.1.1.1", "9.9.9.9", "208.67.222.222",
+      "139.59.21.88", "51.15.64.33", "178.62.193.10", "34.102.136.180"
+    ];
+
+    function randomPublicIp() {
+      // Prefer curated list (~70%), otherwise synthesize a public IPv4
+      if (Math.random() < 0.7) {
+        return RANDOM_SOURCE_IPS[Math.floor(Math.random() * RANDOM_SOURCE_IPS.length)];
+      }
+      let a, b, c, d;
+      do {
+        a = 1 + Math.floor(Math.random() * 223);
+        b = Math.floor(Math.random() * 256);
+        c = Math.floor(Math.random() * 256);
+        d = 1 + Math.floor(Math.random() * 254);
+      } while (
+        a === 10 ||
+        a === 127 ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168) ||
+        a === 0 || a === 100 && b >= 64 && b <= 127
+      );
+      return `${a}.${b}.${c}.${d}`;
+    }
+
+    function setSourceIpInPayload(obj, ip) {
+      let changed = false;
+      // Flat schema
+      if (obj && typeof obj === "object" && ("source_ip" in obj || "Source IP" in obj)) {
+        if ("source_ip" in obj) { obj.source_ip = ip; changed = true; }
+        if ("Source IP" in obj) { obj["Source IP"] = ip; changed = true; }
+      }
+      // FortiSIEM webhook body lines: "Source IP : x.x.x.x"
+      const body = obj?.attachments?.[0]?.content?.body;
+      if (Array.isArray(body)) {
+        for (const row of body) {
+          if (!row || typeof row.text !== "string") continue;
+          if (/^\s*Source\s*IP\s*:/i.test(row.text)) {
+            row.text = `Source IP : ${ip}`;
+            changed = true;
+          }
+        }
+      }
+      return changed;
+    }
+
+    document.getElementById("randomizeIpBtn").onclick = () => {
+      const ta = document.getElementById("payload");
+      msg.className = "alert";
+      try {
+        const raw = ta.value.trim();
+        if (!raw) throw new Error("Paste or load a JSON payload first.");
+        const data = JSON.parse(raw);
+        const ip = randomPublicIp();
+        if (!setSourceIpInPayload(data, ip)) {
+          throw new Error('No Source IP field found. Expected "Source IP : …" in body or source_ip.');
+        }
+        ta.value = JSON.stringify(data, null, 2);
+        msg.className = "alert alert-ok show";
+        msg.textContent = `Source IP set to ${ip}`;
+        ta.focus();
+      } catch (err) {
+        msg.className = "alert alert-err show";
+        msg.textContent = err.message || String(err);
+      }
+    };
+
+    document.getElementById("form").addEventListener("submit", () => {
+      const btn = document.getElementById("submitFormBtn");
+      btn.disabled = true;
+      btn.textContent = "Submitting…";
+    });
+
+    document.getElementById("submitJson").onclick = async () => {
+      const btn = document.getElementById("submitJson");
+      msg.className = "alert"; result.className = "result-pre";
+      msg.textContent = "";
+      btn.disabled = true;
+      const prev = btn.innerHTML;
+      btn.textContent = "Submitting…";
+      try {
+        const payload = JSON.parse(document.getElementById("payload").value);
+        const res = await fetch("/api/incident", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || res.statusText);
+        msg.className = "alert alert-ok show";
+        msg.textContent = `Incident ingested (id: ${data.incident.id}). Visible on the threat map in seconds.`;
+        result.className = "result-pre show";
+        result.textContent = JSON.stringify(data.incident, null, 2);
+      } catch (err) {
+        msg.className = "alert alert-err show";
+        msg.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = prev;
+      }
+    };
+  </script>
+</body>
+</html>

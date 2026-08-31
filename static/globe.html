@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advanced Threat Globe — Camtel SOC</title>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <link rel="stylesheet" href="/static/soc-ui.css">
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #020509; }
+    body { font-family: var(--font, 'Fira Sans', system-ui, sans-serif); color: #e2e8f0; display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; touch-action: manipulation; }
+
+    /* ── Top bar ── */
+    .topbar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 0 14px; height: 48px;
+      background: rgba(5,10,20,0.96);
+      border-bottom: 1px solid #172030;
+      flex-shrink: 0; z-index: 20;
+      backdrop-filter: blur(12px);
+    }
+    .brand { display: flex; align-items: center; gap: 9px; margin-right: auto; }
+    .brand-icon {
+      width: 26px; height: 26px;
+      background: linear-gradient(135deg, #3b82f6, #22d3ee);
+      border-radius: 6px; display: grid; place-items: center;
+      box-shadow: 0 0 14px rgba(59,130,246,0.45);
+      flex-shrink: 0;
+    }
+    .brand-icon svg { width: 13px; height: 13px; }
+    .brand-title { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
+    .brand-sub { font-size: 0.6rem; color: #475569; font-family: 'JetBrains Mono', monospace; }
+
+    .feed-badge {
+      font-size: 0.59rem; font-family: 'JetBrains Mono', monospace;
+      padding: 2px 8px; border-radius: 10px; font-weight: 500; white-space: nowrap;
+    }
+    .feed-ok   { background: rgba(16,185,129,0.13); color: #10b981; }
+    .feed-warn { background: rgba(245,158,11,0.13);  color: #f59e0b; }
+    .feed-bad  { background: rgba(239,68,68,0.13);   color: #ef4444; }
+
+    .tb-control {
+      background: rgba(20,30,50,0.7); border: 1px solid #172030; color: #94a3b8;
+      border-radius: 6px; padding: 3px 8px; font-size: 0.64rem; font-family: inherit;
+      height: 26px; cursor: pointer; outline: none; transition: border-color 0.15s;
+    }
+    .tb-control:hover { border-color: #2a3f60; }
+
+    .tb-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; height: 26px; border-radius: 6px;
+      border: 1px solid #172030; background: rgba(20,30,50,0.7);
+      color: #94a3b8; font-size: 0.64rem; font-weight: 500;
+      cursor: pointer; text-decoration: none; font-family: inherit;
+      transition: all 0.15s; white-space: nowrap;
+    }
+    .tb-btn:hover { border-color: #3b82f6; color: #3b82f6; background: rgba(59,130,246,0.08); }
+    .tb-btn svg { width: 11px; height: 11px; }
+
+    .clock { font-family: 'JetBrains Mono', monospace; font-size: 0.61rem; color: #334155; white-space: nowrap; }
+
+    /* ── Main area ── */
+    .main { flex: 1; display: flex; overflow: hidden; position: relative; }
+
+    canvas#globe { flex: 1; display: block; outline: none; cursor: grab; }
+    canvas#globe:active { cursor: grabbing; }
+
+    /* ── HUD overlays ── */
+    .hud-tl {
+      position: absolute; top: 12px; left: 12px;
+      display: flex; flex-direction: column; gap: 5px;
+      pointer-events: none; z-index: 5;
+    }
+    .hud-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(5,10,20,0.82); border: 1px solid #172030;
+      border-radius: 7px; padding: 5px 10px;
+      font-size: 0.61rem; color: #475569;
+      font-family: 'JetBrains Mono', monospace;
+      backdrop-filter: blur(8px);
+    }
+    .hud-chip .val { color: #94a3b8; font-weight: 600; }
+    .hud-chip .dot {
+      width: 5px; height: 5px; border-radius: 50%;
+      animation: hud-blink 2s ease-in-out infinite;
+    }
+    @keyframes hud-blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    .rotate-hint {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      font-size: 0.6rem; color: #334155; letter-spacing: 0.06em;
+      pointer-events: none; z-index: 5; white-space: nowrap;
+    }
+
+    /* ── Sidebar ── */
+    .side {
+      width: 310px; flex-shrink: 0;
+      background: rgba(5,10,20,0.92);
+      border-left: 1px solid #172030;
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      backdrop-filter: blur(12px);
+    }
+    .side-scroll {
+      flex: 1; overflow-y: auto; overflow-x: hidden;
+      padding: 12px; display: flex; flex-direction: column; gap: 11px;
+    }
+    .side-scroll::-webkit-scrollbar { width: 3px; }
+    .side-scroll::-webkit-scrollbar-thumb { background: #172030; border-radius: 3px; }
+
+    .sec-title {
+      font-size: 0.57rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em;
+      color: #334155; padding-bottom: 7px; border-bottom: 1px solid #172030;
+      margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .sec-badge { font-family: 'JetBrains Mono', monospace; font-size: 0.57rem; font-weight: 400; color: #334155; text-transform: none; letter-spacing: 0; }
+
+    /* KPIs */
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .kpi {
+      background: rgba(10,18,32,0.8); border: 1px solid #172030;
+      border-radius: 9px; padding: 10px 11px;
+      transition: border-color 0.15s;
+    }
+    .kpi:hover { border-color: #1e2d45; }
+    .kpi-lbl { font-size: 0.55rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.07em; color: #334155; margin-bottom: 4px; }
+    .kpi-val { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+    .kpi-total    { border-left: 2px solid #3b82f6; } .kpi-total .kpi-val    { color: #e2e8f0; }
+    .kpi-critical { border-left: 2px solid #ef4444; } .kpi-critical .kpi-val { color: #ef4444; }
+    .kpi-high     { border-left: 2px solid #f59e0b; } .kpi-high .kpi-val     { color: #f59e0b; }
+    .kpi-rest     { border-left: 2px solid #8b5cf6; } .kpi-rest .kpi-val     { color: #8b5cf6; }
+
+    /* Event rows */
+    .ev {
+      background: rgba(10,18,32,0.7); border: 1px solid #172030;
+      border-left: 2px solid #3b82f6;
+      border-radius: 7px; padding: 7px 10px;
+      font-size: 0.69rem; line-height: 1.45;
+      cursor: pointer; transition: background 0.14s, border-color 0.14s;
+    }
+    .ev:hover { background: rgba(20,32,55,0.9); border-color: #1e2d45; }
+    .ev-name { font-weight: 600; }
+    .ev-meta { font-size: 0.62rem; color: #475569; margin-top: 2px; }
+    .ev-mono { font-family: 'JetBrains Mono', monospace; font-size: 0.58rem; color: #334155; margin-top: 1px; }
+    .ev-empty { font-size: 0.68rem; color: #334155; padding: 4px 0; }
+
+    /* Severity badges */
+    .sev {
+      display: inline-flex; align-items: center; gap: 3px;
+      font-size: 0.52rem; font-weight: 700; text-transform: uppercase;
+      padding: 1px 5px; border-radius: 4px; vertical-align: middle; margin-left: 4px;
+    }
+    .sev::before { content:''; width:3px; height:3px; border-radius:50%; background:currentColor; }
+    .sev-critical { background: rgba(239,68,68,0.14); color: #ef4444; }
+    .sev-high     { background: rgba(245,158,11,0.14); color: #f59e0b; }
+    .sev-medium   { background: rgba(59,130,246,0.14); color: #3b82f6; }
+    .sev-low      { background: rgba(16,185,129,0.14); color: #10b981; }
+
+    /* Top attackers */
+    .attacker-row {
+      display: flex; align-items: center; gap: 7px; padding: 6px 9px;
+      background: rgba(10,18,32,0.7); border: 1px solid #172030;
+      border-radius: 7px; transition: border-color 0.14s;
+    }
+    .attacker-row:hover { border-color: #1e2d45; }
+    .att-rank { font-family: 'JetBrains Mono', monospace; font-size: 0.57rem; color: #334155; min-width: 14px; }
+    .att-flag { font-size: 0.85rem; flex-shrink: 0; }
+    .att-name { font-size: 0.68rem; font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .att-bar-wrap { flex: 1; height: 3px; background: #172030; border-radius: 2px; overflow: hidden; }
+    .att-bar { height: 100%; border-radius: 2px; background: #ef4444; transition: width 0.5s ease; }
+    .att-count { font-family: 'JetBrains Mono', monospace; font-size: 0.6rem; color: #334155; min-width: 20px; text-align: right; }
+
+    .topbar { flex-wrap: wrap; height: auto; min-height: 48px; gap: 8px; padding: 10px 14px; }
+    .brand { min-width: 0; }
+    .main { min-width: 0; min-height: 0; position: relative; }
+    canvas#globe { min-width: 0; touch-action: none; }
+    .side { min-width: 0; min-height: 0; width: min(300px, 36vw); z-index: 14; }
+    .tb-btn, .tb-control { min-height: 36px; height: auto; }
+    .side-toggle { display: none; }
+    .side-backdrop {
+      display: none; position: absolute; inset: 0; z-index: 12;
+      background: rgba(2,6,23,0.55); border: none; cursor: pointer; padding: 0;
+    }
+    .side-backdrop.open { display: block; }
+    .hud-tl { max-width: min(260px, calc(100% - 100px)); }
+    .rotate-hint { max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+    .attacker-row {
+      display: grid; grid-template-columns: 16px auto minmax(0,1fr) 48px 28px;
+      gap: 8px; align-items: center;
+    }
+    .att-name { flex: unset; }
+    .att-bar-wrap { flex: unset; width: 100%; }
+    @media (max-width: 900px) {
+      .brand-sub { display: none; }
+    }
+    @media (max-width: 800px) {
+      .side-toggle { display: inline-flex; }
+      .side {
+        position: absolute; top: 0; right: 0; bottom: 0;
+        width: min(320px, 88vw); max-width: none;
+        transform: translateX(105%);
+        transition: transform 0.28s ease;
+        box-shadow: -12px 0 40px rgba(0,0,0,0.45);
+        display: flex;
+      }
+      .side.open { transform: translateX(0); }
+      .attacker-row { grid-template-columns: 16px auto minmax(0,1fr) 28px; }
+      .att-bar-wrap { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hud-chip .dot { animation: none !important; }
+      .side { transition: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ══ Top Bar ══ -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">Camtel SOC</div>
+        <div class="brand-sub">Advanced Threat Globe</div>
+      </div>
+    </div>
+
+    <span class="feed-badge feed-warn" id="feedState">connecting…</span>
+
+    <select id="arcDurSel" class="tb-control" title="Arc lifetime" aria-label="Arc lifetime">
+      <option value="10000">Arc 10s</option>
+      <option value="25000" selected>Arc 25s</option>
+      <option value="60000">Arc 1 min</option>
+      <option value="120000">Arc 2 min</option>
+      <option value="0">Arc ∞</option>
+    </select>
+
+    <button type="button" id="spinToggle" class="tb-btn active" title="Pause / resume globe spin" aria-label="Toggle globe spin" aria-pressed="true">
+      <span id="spinLabel">Spin</span>
+    </button>
+    <button type="button" class="tb-btn side-toggle" id="sideToggle" aria-label="Open threat panel" aria-expanded="false" aria-controls="globeSide">Panel</button>
+    <a href="/map" class="tb-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+      Flat Map
+    </a>
+
+    <div class="clock" id="clock">--:--:--</div>
+  </header>
+
+  <!-- ══ Main ══ -->
+  <div class="main">
+    <button type="button" class="side-backdrop" id="sideBackdrop" aria-label="Close panel" hidden></button>
+    <canvas id="globe"></canvas>
+
+    <!-- HUD top-left -->
+    <div class="hud-tl">
+      <div class="hud-chip">
+        <span class="dot" style="background:#3b82f6"></span>
+        Active arcs <span class="val" id="chipArcs">0</span>
+      </div>
+      <div class="hud-chip">
+        <span class="dot" style="background:#ef4444"></span>
+        Unique origins <span class="val" id="chipOrigins">0</span>
+      </div>
+      <div class="hud-chip" id="lastSyncChip">
+        Last sync <span class="val" id="lastSync">—</span>
+      </div>
+    </div>
+
+    <div class="rotate-hint">Drag to rotate · Scroll to zoom</div>
+
+    <!-- ══ Sidebar ══ -->
+    <aside class="side" id="globeSide">
+      <div class="side-scroll">
+
+        <section>
+          <div class="sec-title">Overview</div>
+          <div class="kpi-grid">
+            <div class="kpi kpi-total">   <div class="kpi-lbl">Total</div>   <div class="kpi-val" id="kpiTotal">0</div></div>
+            <div class="kpi kpi-critical"><div class="kpi-lbl">Critical</div><div class="kpi-val" id="kpiCritical">0</div></div>
+            <div class="kpi kpi-high">    <div class="kpi-lbl">High</div>    <div class="kpi-val" id="kpiHigh">0</div></div>
+            <div class="kpi kpi-rest">    <div class="kpi-lbl">Med+Low</div> <div class="kpi-val" id="kpiRest">0</div></div>
+          </div>
+        </section>
+
+        <section>
+          <div class="sec-title">Live Feed <span class="sec-badge" id="feedBadge">waiting…</span></div>
+          <div id="events" style="display:flex;flex-direction:column;gap:4px">
+            <div class="ev-empty">Waiting for events…</div>
+          </div>
+        </section>
+
+        <section>
+          <div class="sec-title">Top Attackers</div>
+          <div id="attackerList" style="display:flex;flex-direction:column;gap:4px">
+            <div class="ev-empty">No data yet…</div>
+          </div>
+        </section>
+
+      </div>
+    </aside>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    /* ══════════════════════════════════════════
+       CONSTANTS
+    ══════════════════════════════════════════ */
+    const RADIUS = 1;
+    const SEV_COLOR = { critical: 0xef4444, high: 0xf59e0b, medium: 0x3b82f6, low: 0x10b981 };
+    const SEV_HEX   = { critical: '#ef4444', high: '#f59e0b', medium: '#3b82f6', low: '#10b981' };
+    function isoBadge(iso){ const code=(iso||'').toUpperCase()||'—'; return `<span class="iso-badge" title="${code}">${code}</span>`; }
+    const ISO_MAP   = { "China":"CN","Cameroon":"CM","Germany":"DE","United States":"US","United States of America":"US","Nigeria":"NG","France":"FR","Russia":"RU","United Kingdom":"GB","India":"IN","Brazil":"BR" };
+    const TYPES     = ["Phishing","DDoS","Malware","Ransomware","Brute Force","Data Breach"];
+    const API       = '/api/threats/live';
+    let arcDuration = 25000;
+
+    /* ══════════════════════════════════════════
+       STATE
+    ══════════════════════════════════════════ */
+    const eventHistory = [], activeArcs = [];
+    const seenIncidentIds = new Set(), seenApiKeys = new Set();
+    let eventIdCounter = 1;
+    const stats = { total:0, critical:0, high:0, medium:0, low:0 };
+    const originCounts = {};
+    const uniqueOrigins = new Set();
+
+    const $ = id => document.getElementById(id);
+
+    /* ══════════════════════════════════════════
+       CLOCK
+    ══════════════════════════════════════════ */
+    setInterval(() => {
+      $('clock').textContent = new Date().toLocaleTimeString('en-GB', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    }, 1000);
+
+    /* ══════════════════════════════════════════
+       THREE.JS SETUP
+    ══════════════════════════════════════════ */
+    const canvas = $('globe');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setClearColor(0x020509, 1);
+    renderer.shadowMap.enabled = false;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 600);
+    camera.position.set(0, 0.4, 2.8);
+
+    function resize() {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    /* ── Controls ── */
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping    = true;
+    controls.dampingFactor    = 0.055;
+    const preferReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let spinEnabled = !preferReduced;
+    let resumeSpinTimer = null;
+    controls.autoRotate       = spinEnabled;
+    controls.autoRotateSpeed  = 0.22;
+    controls.minDistance      = 1.35;
+    controls.maxDistance      = 7;
+    controls.enablePan        = false;
+    controls.rotateSpeed      = 0.55;
+    // Pause auto-rotate when user is interacting
+    controls.addEventListener('start', () => { clearTimeout(resumeSpinTimer); controls.autoRotate = false; });
+    controls.addEventListener('end', () => {
+      clearTimeout(resumeSpinTimer);
+      resumeSpinTimer = setTimeout(() => { if (spinEnabled) controls.autoRotate = true; }, 2500);
+    });
+    function applySpinState(){
+      clearTimeout(resumeSpinTimer);
+      controls.autoRotate = spinEnabled;
+      const btn = $('spinToggle');
+      if(btn){ btn.classList.toggle('active', spinEnabled); btn.setAttribute('aria-pressed', String(spinEnabled)); }
+      const lab = $('spinLabel'); if(lab) lab.textContent = spinEnabled ? 'Spin' : 'Paused';
+    }
+    if ($('spinToggle')) $('spinToggle').onclick = () => { spinEnabled = !spinEnabled; applySpinState(); };
+    function setSideOpen(open){
+      const side = $('globeSide'); if(!side) return;
+      side.classList.toggle('open', open);
+      const bd = $('sideBackdrop');
+      if(bd){ bd.classList.toggle('open', open); bd.hidden = !open; }
+      const tg = $('sideToggle');
+      if(tg){ tg.setAttribute('aria-expanded', String(open)); }
+    }
+    if ($('sideToggle')) $('sideToggle').onclick = () => setSideOpen(!$('globeSide').classList.contains('open'));
+    if ($('sideBackdrop')) $('sideBackdrop').onclick = () => setSideOpen(false);
+    applySpinState();
+
+    /* ── Ambient + directional light ── */
+    scene.add(new THREE.AmbientLight(0x8ab4f8, 0.12));
+    const sun = new THREE.DirectionalLight(0x7baaf7, 0.55);
+    sun.position.set(5, 4, 6);
+    scene.add(sun);
+
+    /* ══════════════════════════════════════════
+       STARS
+    ══════════════════════════════════════════ */
+    (function addStars() {
+      const n = 5000;
+      const pos = new Float32Array(n * 3);
+      for (let i = 0; i < n * 3; i++) pos[i] = (Math.random() - 0.5) * 400;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      scene.add(new THREE.Points(geo, new THREE.PointsMaterial({
+        color: 0xffffff, size: 0.22, sizeAttenuation: true,
+        transparent: true, opacity: 0.5
+      })));
+    })();
+
+    /* ══════════════════════════════════════════
+       GLOBE SPHERE
+    ══════════════════════════════════════════ */
+    const globeMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(RADIUS, 80, 80),
+      new THREE.MeshPhongMaterial({
+        color: 0x050f20, emissive: 0x030c18,
+        specular: 0x1a3a6e, shininess: 10
+      })
+    );
+    scene.add(globeMesh);
+
+    /* ── Atmosphere layers ── */
+    scene.add(new THREE.Mesh(
+      new THREE.SphereGeometry(RADIUS * 1.022, 40, 40),
+      new THREE.MeshPhongMaterial({
+        color: 0x1d5cde, transparent: true, opacity: 0.065,
+        side: THREE.FrontSide, depthWrite: false
+      })
+    ));
+    scene.add(new THREE.Mesh(
+      new THREE.SphereGeometry(RADIUS * 1.055, 40, 40),
+      new THREE.MeshPhongMaterial({
+        color: 0x3b82f6, transparent: true, opacity: 0.028,
+        side: THREE.BackSide, depthWrite: false
+      })
+    ));
+
+    /* ══════════════════════════════════════════
+       GRATICULE (lat/lng grid)
+    ══════════════════════════════════════════ */
+    (function addGraticule() {
+      const mat = new THREE.LineBasicMaterial({ color: 0x0f1f38, transparent: true, opacity: 0.7 });
+      const R = RADIUS + 0.001;
+      for (let lat = -75; lat <= 75; lat += 15) {
+        const pts = [];
+        for (let l = 0; l <= 360; l += 2) pts.push(toSphere(lat, l - 180, R));
+        scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat));
+      }
+      for (let lng = 0; lng < 360; lng += 15) {
+        const pts = [];
+        for (let l = -88; l <= 88; l += 2) pts.push(toSphere(l, lng - 180, R));
+        scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat));
+      }
+    })();
+
+    /* ══════════════════════════════════════════
+       COORDINATE HELPER
+    ══════════════════════════════════════════ */
+    function toSphere(lat, lng, r = RADIUS) {
+      const phi   = (90 - lat) * Math.PI / 180;
+      const theta = (lng + 180) * Math.PI / 180;
+      return new THREE.Vector3(
+        -r * Math.sin(phi) * Math.cos(theta),
+         r * Math.cos(phi),
+         r * Math.sin(phi) * Math.sin(theta)
+      );
+    }
+
+    /* ══════════════════════════════════════════
+       COUNTRY BORDERS (GeoJSON)
+    ══════════════════════════════════════════ */
+    let cameroonBorderMat = null;
+
+    async function loadBorders() {
+      try {
+        const res = await fetch('https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson');
+        if (!res.ok) return;
+        const geojson = await res.json();
+
+        const otherPts = [], cmPts = [];
+        const R = RADIUS + 0.002;
+
+        function addRing(coords, arr) {
+          for (let i = 0; i < coords.length - 1; i++) {
+            const [a, b] = coords[i], [c, d] = coords[i + 1];
+            arr.push(toSphere(b, a, R), toSphere(d, c, R));
+          }
+        }
+
+        geojson.features.forEach(f => {
+          const p = f.properties || {};
+          const isCM = p.ISO_A2 === 'CM' || p.ISO_A2_EH === 'CM' || (p.ADMIN || p.name || '').toLowerCase() === 'cameroon';
+          const g = f.geometry;
+          if (!g) return;
+          const target = isCM ? cmPts : otherPts;
+          if (g.type === 'Polygon') {
+            g.coordinates.forEach(r => addRing(r, target));
+          } else if (g.type === 'MultiPolygon') {
+            g.coordinates.forEach(p => p.forEach(r => addRing(r, target)));
+          }
+        });
+
+        if (otherPts.length) {
+          const geo = new THREE.BufferGeometry().setFromPoints(otherPts);
+          scene.add(new THREE.LineSegments(geo,
+            new THREE.LineBasicMaterial({ color: 0x152540, transparent: true, opacity: 0.65 })
+          ));
+        }
+
+        if (cmPts.length) {
+          cameroonBorderMat = new THREE.LineBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 1 });
+          scene.add(new THREE.LineSegments(
+            new THREE.BufferGeometry().setFromPoints(cmPts),
+            cameroonBorderMat
+          ));
+          // Cameroon capital dot
+          addGlowDot(3.867, 11.517, 0x3b82f6, 0.014);
+        }
+      } catch(e) { console.warn('GeoJSON load failed', e); }
+    }
+    loadBorders();
+
+    /* ══════════════════════════════════════════
+       GLOW DOT helper
+    ══════════════════════════════════════════ */
+    function addGlowDot(lat, lng, color, size = 0.01) {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(size, 10, 10),
+        new THREE.MeshBasicMaterial({ color, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      m.position.copy(toSphere(lat, lng, RADIUS + 0.012));
+      scene.add(m);
+      return m;
+    }
+
+    /* ══════════════════════════════════════════
+       ATTACK ARCS
+    ══════════════════════════════════════════ */
+    function drawArc(e) {
+      const col = new THREE.Color(SEV_COLOR[e.sev] || 0x3b82f6);
+
+      const p0 = toSphere(e.olat, e.olng, RADIUS + 0.003);
+      const p2 = toSphere(e.lat,  e.lng,  RADIUS + 0.003);
+
+      // Elevated bezier control point
+      const mid  = new THREE.Vector3().addVectors(p0, p2).multiplyScalar(0.5);
+      const dist = p0.distanceTo(p2);
+      mid.normalize().multiplyScalar(RADIUS + Math.max(dist * 0.55, 0.18));
+
+      const curve  = new THREE.QuadraticBezierCurve3(p0, mid, p2);
+      const points = curve.getPoints(90);
+
+      // Outer glow (additive blending for bloom-like effect)
+      const outerMat = new THREE.LineBasicMaterial({
+        color: col, transparent: true, opacity: 0.18,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const outerLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), outerMat);
+
+      // Mid line
+      const midMat = new THREE.LineBasicMaterial({
+        color: col, transparent: true, opacity: 0.55,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const midLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), midMat);
+
+      // Core (bright white)
+      const coreMat = new THREE.LineBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0.7,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const coreLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), coreMat);
+
+      // Travelling particle
+      const particle = new THREE.Mesh(
+        new THREE.SphereGeometry(0.010, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      particle.position.copy(p0);
+
+      // Source dot
+      const srcDot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.009, 8, 8),
+        new THREE.MeshBasicMaterial({ color: col, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      srcDot.position.copy(toSphere(e.olat, e.olng, RADIUS + 0.012));
+
+      // Target impact dot (Cameroon side)
+      const tgtDot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.013, 8, 8),
+        new THREE.MeshBasicMaterial({ color: col, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      tgtDot.position.copy(toSphere(e.lat, e.lng, RADIUS + 0.012));
+
+      scene.add(outerLine, midLine, coreLine, particle, srcDot, tgtDot);
+
+      // Flash Cameroon border
+      if (cameroonBorderMat) {
+        cameroonBorderMat.color.set(col);
+        setTimeout(() => {
+          if (cameroonBorderMat) cameroonBorderMat.color.set(0x3b82f6);
+        }, 1200);
+      }
+
+      const arc = { outerLine, midLine, coreLine, particle, srcDot, tgtDot, curve, t: 0, done: false };
+      activeArcs.push(arc);
+
+      if (arcDuration > 0) {
+        setTimeout(() => {
+          arc.done = true;
+          scene.remove(outerLine, midLine, coreLine, particle, srcDot, tgtDot);
+          const i = activeArcs.indexOf(arc);
+          if (i >= 0) activeArcs.splice(i, 1);
+          updateChips();
+        }, arcDuration);
+      }
+
+      updateChips();
+    }
+
+    function updateChips() {
+      $('chipArcs').textContent    = activeArcs.length;
+      $('chipOrigins').textContent = uniqueOrigins.size;
+    }
+
+    /* ══════════════════════════════════════════
+       RENDER LOOP
+    ══════════════════════════════════════════ */
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      controls.update();
+
+      // Advance arc particles
+      activeArcs.forEach(arc => {
+        if (arc.done) return;
+        arc.t = Math.min(1, arc.t + 0.007);
+        arc.particle.position.copy(arc.curve.getPoint(arc.t));
+        const pulse = 1 + 0.35 * Math.sin(t * 5 + arc.t * 10);
+        arc.tgtDot.scale.setScalar(pulse);
+        // Fade out as arc ages
+        if (arcDuration > 0) {
+          // nothing extra needed — sudden removal on timeout
+        }
+      });
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    /* ══════════════════════════════════════════
+       DATA NORMALIZATION
+    ══════════════════════════════════════════ */
+    function normSev(raw) {
+      const v = String(raw || '').toLowerCase();
+      if (['critical','crit','5','sev5'].some(x => v.includes(x))) return 'critical';
+      if (['high','4','sev4'].some(x => v.includes(x))) return 'high';
+      if (['medium','med','3','sev3'].some(x => v.includes(x))) return 'medium';
+      return 'low';
+    }
+    function normType(a) {
+      const cs = [a?.event?.category, a?.event?.kind, a?.rule?.name, a?.signature, a?.alert?.signature, a?.event_type];
+      const t = (cs.find(x => typeof x === 'string' && x.trim()) || '').toLowerCase();
+      if (t.includes('ddos'))   return 'DDoS';
+      if (t.includes('phish'))  return 'Phishing';
+      if (t.includes('ransom')) return 'Ransomware';
+      if (t.includes('malware') || t.includes('trojan')) return 'Malware';
+      if (t.includes('brute')  || t.includes('auth'))   return 'Brute Force';
+      if (t.includes('breach') || t.includes('exfil'))  return 'Data Breach';
+      return TYPES[Math.floor(Math.random() * TYPES.length)];
+    }
+    function isoFrom(name) { return ISO_MAP[String(name || '')] || ''; }
+
+    function incidentToEvent(inc) {
+      const oc = inc.origin?.country || 'Unknown';
+      return {
+        id: inc.id,
+        region: inc.target?.city || inc.target?.country || 'Cameroon',
+        lat: inc.target?.lat ?? 5.96, lng: inc.target?.lng ?? 12.35,
+        origin: oc, originIso2: isoFrom(oc),
+        olat: inc.origin?.lat ?? 39.9, olng: inc.origin?.lng ?? 116.4,
+        type: inc.attack_name || inc.title || 'Incident',
+        sev: normSev(inc.severity), source: 'fortisiem',
+        ip: inc.source_ip || '—', target_ip: inc.target_ip || '—',
+        time: new Date(inc.timestamp || Date.now())
+      };
+    }
+    function alertToEvent(r) {
+      return {
+        id: eventIdCounter++,
+        region: 'Centre', lat: 4.05, lng: 11.5,
+        origin: 'Unknown', originIso2: '',
+        olat: 30, olng: 0,
+        type: normType(r),
+        sev: normSev(r.event?.severity || r.alert?.severity || r.severity),
+        source: 'api', ip: r.source?.ip || r.source?.address || '—',
+        time: new Date(r['@timestamp'] || Date.now())
+      };
+    }
+
+    /* ══════════════════════════════════════════
+       CONSUME EVENT
+    ══════════════════════════════════════════ */
+    function consume(e) {
+      if (!e.id) e.id = eventIdCounter++;
+      eventHistory.push(e);
+      if (eventHistory.length > 400) eventHistory.shift();
+      stats.total++; stats[e.sev] = (stats[e.sev] || 0) + 1;
+      originCounts[e.origin] = (originCounts[e.origin] || 0) + 1;
+      uniqueOrigins.add(e.origin);
+      drawArc(e);
+      updateStats();
+      renderFeed();
+      renderAttackers();
+    }
+
+    /* ══════════════════════════════════════════
+       SIDEBAR RENDER
+    ══════════════════════════════════════════ */
+    function updateStats() {
+      $('kpiTotal').textContent    = stats.total;
+      $('kpiCritical').textContent = stats.critical || 0;
+      $('kpiHigh').textContent     = stats.high || 0;
+      $('kpiRest').textContent     = (stats.medium || 0) + (stats.low || 0);
+    }
+
+    function renderFeed() {
+      const wrap = $('events');
+      const visible = eventHistory.slice(-30).reverse();
+      if (!visible.length) { wrap.innerHTML = '<div class="ev-empty">Waiting for events…</div>'; return; }
+      wrap.innerHTML = visible.map(e => `
+        <div class="ev" style="border-left-color:${SEV_HEX[e.sev]}">
+          <span class="ev-name">${e.type}</span><span class="sev sev-${e.sev}">${e.sev}</span>
+          <div class="ev-meta">${isoBadge(e.originIso2)} ${e.origin} → ${e.region}</div>
+          <div class="ev-mono">${e.ip} · ${e.time.toLocaleTimeString()}</div>
+        </div>`).join('');
+      $('feedBadge').textContent = new Date().toLocaleTimeString();
+    }
+
+    function renderAttackers() {
+      const sorted = Object.entries(originCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const el = $('attackerList');
+      if (!sorted.length) { el.innerHTML = '<div class="ev-empty">No data yet…</div>'; return; }
+      const max = sorted[0][1] || 1;
+      el.innerHTML = sorted.map(([name, count], i) => {
+        const iso = isoFrom(name);
+        const pct = Math.round(count / max * 100);
+        return `<div class="attacker-row">
+          <span class="att-rank">${i + 1}</span>
+          ${isoBadge(iso)}
+          <span class="att-name">${name}</span>
+          <div class="att-bar-wrap"><div class="att-bar" style="width:${pct}%"></div></div>
+          <span class="att-count">${count}</span>
+        </div>`;
+      }).join('');
+    }
+
+    function setFeedState(kind, text) {
+      const el = $('feedState');
+      el.className = `feed-badge feed-${kind}`;
+      el.textContent = text;
+    }
+
+    /* ══════════════════════════════════════════
+       API POLLING
+    ══════════════════════════════════════════ */
+    async function pullApi() {
+      try {
+        const res = await fetch(API);
+        if (!res.ok) throw new Error();
+        const p = await res.json();
+        const cnt = p?.source_status?.incident_count || '0';
+        const has = Array.isArray(p.incidents) && p.incidents.length > 0;
+        setFeedState(p?.status === 'success' || has ? 'ok' : 'warn', `${cnt} incidents`);
+        $('lastSync').textContent = new Date().toLocaleTimeString();
+
+        (Array.isArray(p.incidents) ? p.incidents : []).forEach(inc => {
+          if (seenIncidentIds.has(inc.id)) return;
+          seenIncidentIds.add(inc.id);
+          consume(incidentToEvent(inc));
+        });
+        (Array.isArray(p.security_onion_alerts) ? p.security_onion_alerts.slice(0, 8) : []).forEach(r => {
+          const key = `${r['@timestamp'] || ''}-${r.source?.ip || ''}`;
+          if (seenApiKeys.has(key)) return;
+          seenApiKeys.add(key);
+          consume(alertToEvent(r));
+        });
+      } catch { setFeedState('bad', 'API unavailable'); }
+    }
+
+    pullApi();
+    setInterval(pullApi, 5000);
+
+    /* ── Arc duration control ── */
+    $('arcDurSel').onchange = e => { arcDuration = parseInt(e.target.value) || 0; };
+  </script>
+</body>
+</html>
